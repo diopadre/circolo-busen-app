@@ -476,6 +476,103 @@
     URL.revokeObjectURL(a.href);
   }
 
+  function mapPaymentToGnKey(method) {
+    const norm = C.normalizePaymentMethod(method);
+    if (norm === 'Cash') return 'cash';
+    if (norm === 'SumUp (Carta)') return 'sumup';
+    if (norm === 'Bonifico') return 'altro';
+    return 'nexi';
+  }
+
+  function mapTxToGnSection(tx) {
+    if (tx.tipo === 'Uscita') return 'uscite';
+    const cat = String(tx.categoria || '').toLowerCase();
+    const desc = String(tx.descrizione || '').toLowerCase();
+    const sport = String(tx.sport || '').toLowerCase();
+    if (/scuol|lezion|pacchett|retta|tesser|gift|palle|grip|nolo/.test(`${cat} ${desc}`)) return 'lezioni';
+    if (/bar|caff|bistrot/.test(`${cat} ${desc}`)) return 'bar';
+    if (sport.includes('tennis') || desc.includes('tennis')) return 'tennis';
+    if (sport.includes('pickle') || desc.includes('pickle')) return 'pickle';
+    return 'padel';
+  }
+
+  async function importFromPrimaNota() {
+    const btn = document.getElementById('gn-import-pn');
+    if (btn) btn.disabled = true;
+    try {
+      let txs = [];
+      if (DA.isSupabaseMode(activeCloudConfig)) {
+        const res = await DA.fetchTransactions(activeCloudConfig);
+        if (res.ok && Array.isArray(res.data)) {
+          txs = res.data;
+        }
+      }
+      if (!txs.length) {
+        try {
+          const raw = localStorage.getItem(C.STORAGE_KEY_SUITE);
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (Array.isArray(parsed?.transactions)) txs = parsed.transactions;
+        } catch (_) {
+          /* ignore */
+        }
+      }
+
+      const dayTxs = txs.filter((t) => String(t.data || '').slice(0, 10) === activeDate);
+      if (!dayTxs.length) {
+        setSaveBadge(`Nessun movimento Prima Nota per il ${C.formatDateIT(activeDate)}`, 'local');
+        return;
+      }
+
+      // Collect existing txIds across all sections to prevent any duplicate imports
+      const existingIds = new Set();
+      SECTIONS.forEach((sec) => {
+        (dayData[sec.key] || []).forEach((r) => {
+          if (r?.txId) existingIds.add(String(r.txId));
+        });
+      });
+
+      let added = 0;
+      let skipped = 0;
+      dayTxs.forEach((tx) => {
+        if (existingIds.has(String(tx.id))) {
+          skipped += 1;
+          return;
+        }
+        const secKey = mapTxToGnSection(tx);
+        const payKey = mapPaymentToGnKey(tx.metodo);
+        const amt = (Number(tx.importo) || 0).toFixed(2).replace('.', ',');
+        const label = String(tx.descrizione || tx.categoria || 'Movimento Prima Nota').trim();
+
+        let row;
+        if (secKey === 'uscite') {
+          row = { desc: label, [payKey]: amt, txId: tx.id };
+        } else if (secKey === 'lezioni') {
+          row = { desc: label, cliente: '', ricevuta: 'Prima Nota', [payKey]: amt, txId: tx.id };
+        } else if (secKey === 'bar') {
+          row = { desc: label, scontrini: '', [payKey]: amt, txId: tx.id };
+        } else {
+          row = { campo: tx.sport || '', orario: '', cliente: label, scontrino: 'Prima Nota', [payKey]: amt, txId: tx.id };
+        }
+
+        if (!Array.isArray(dayData[secKey])) dayData[secKey] = [];
+        dayData[secKey].push(row);
+        existingIds.add(String(tx.id));
+        openState[secKey] = true;
+        added += 1;
+      });
+
+      if (added > 0) {
+        render();
+        scheduleSave();
+        setSaveBadge(`Importati ${added} da Prima Nota${skipped ? ` (${skipped} già presenti)` : ''}`, 'cloud');
+      } else {
+        setSaveBadge(`Prima Nota già allineata (${skipped} già presenti)`, 'cloud');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function bindEvents() {
     if (initialized) return;
     initialized = true;
@@ -489,6 +586,7 @@
     document.getElementById('gn-history')?.addEventListener('change', (e) => {
       if (e.target.value) loadDate(e.target.value);
     });
+    document.getElementById('gn-import-pn')?.addEventListener('click', importFromPrimaNota);
     document.getElementById('gn-export-csv')?.addEventListener('click', exportCsv);
     document.getElementById('gn-print')?.addEventListener('click', () => window.print());
 
