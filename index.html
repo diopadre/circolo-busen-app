@@ -15,10 +15,11 @@
   <meta property="og:locale" content="it_IT">
   <meta property="og:title" content="Circolo Busen · Partite Aperte & ClubManager Pro">
   <meta property="og:description" content="Unisciti alle partite aperte di Padel, Tennis e Pickleball in 1 clic. Al 4° giocatore il campo si blocca automaticamente.">
-  <meta property="og:image" content="assets/logo-busen-natale.png">
+  <meta property="og:image" content="assets/icon-512.png">
 
-  <link rel="icon" type="image/png" href="assets/logo-busen-natale.png">
-  <link rel="apple-touch-icon" href="assets/logo-busen-natale.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
 
   <!-- Editorial Typography -->
@@ -186,7 +187,10 @@
         </form>
 
         <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-          <span>I giocatori da link WhatsApp entrano senza login.</span>
+          <button type="button" data-pwa-install="1" class="hidden inline-flex items-center gap-1.5 font-extrabold text-[#0F2540] bg-[#F6F3EC] border border-slate-200 px-3 py-1.5 rounded-xl cursor-pointer hover:bg-slate-100">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5 text-[#1F6B7A]"></i>
+            <span>Installa App su iPhone / Android</span>
+          </button>
           <button type="button" id="auth-offline-btn" class="font-bold text-[#1F6B7A] hover:underline cursor-pointer">Modalità locale demo</button>
         </div>
       </div>
@@ -924,7 +928,11 @@
         <p><span class="text-slate-500">Ruolo:</span> <strong id="acc-role" class="text-[#1F6B7A]">—</strong></p>
         <p><span class="text-slate-500">Club:</span> <strong id="acc-club" class="font-mono-code">—</strong></p>
       </div>
-      <div class="flex gap-2 justify-end">
+      <div class="flex flex-wrap gap-2 justify-end">
+        <button type="button" data-pwa-install="1" class="hidden btn-teal !min-h-9 !text-xs mr-auto">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Installa App</span>
+        </button>
         <button type="button" data-close-dialog="modal-account" class="btn-ghost">Chiudi</button>
         <button type="button" id="btn-logout" class="px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer">Disconnetti</button>
       </div>
@@ -1213,6 +1221,33 @@
         <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">Programma</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- iOS Install Guide Dialog -->
+  <dialog id="modal-install-ios" closedby="any" aria-labelledby="modal-ios-title" class="club-dialog dialog-sm">
+    <div class="px-6 py-4 bg-[#0F2540] text-white flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <img src="assets/apple-touch-icon.png" alt="Circolo Busen" class="w-8 h-8 rounded-lg object-cover border border-white/15">
+        <h1 id="modal-ios-title" class="text-base font-extrabold">Installa su iPhone</h1>
+      </div>
+      <button type="button" data-close-dialog="modal-install-ios" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div class="p-6 space-y-4 text-xs text-slate-700">
+      <p>Aggiungi <strong>Circolo Busen</strong> alla schermata Home come una vera app (a tutto schermo, senza barra di Safari):</p>
+      <ol class="space-y-3">
+        <li class="flex items-start gap-3 p-3 rounded-xl bg-[#F6F3EC] border border-slate-200/70">
+          <span class="w-6 h-6 rounded-full bg-[#0F2540] text-white font-bold flex items-center justify-center shrink-0">1</span>
+          <span>Apri questa pagina in <strong>Safari</strong> e tocca il tasto <strong>Condividi</strong> (quadrato con freccia in su) in basso.</span>
+        </li>
+        <li class="flex items-start gap-3 p-3 rounded-xl bg-[#F6F3EC] border border-slate-200/70">
+          <span class="w-6 h-6 rounded-full bg-[#157A4B] text-white font-bold flex items-center justify-center shrink-0">2</span>
+          <span>Scorri e tocca <strong>"Aggiungi alla schermata Home"</strong> → poi <strong>Aggiungi</strong>.</span>
+        </li>
+      </ol>
+      <div class="flex justify-end">
+        <button type="button" data-close-dialog="modal-install-ios" class="btn-primary w-full">Ho capito</button>
+      </div>
+    </div>
   </dialog>
 
   <!-- Toast Container -->

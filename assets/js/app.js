@@ -2302,12 +2302,63 @@
     });
   }
 
+  // ==================== PWA INSTALL (iOS & Android) ====================
+  let deferredInstallPrompt = null;
+
+  function isStandalonePwa() {
+    return (
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.navigator?.standalone === true
+    );
+  }
+
+  function isIosDevice() {
+    return /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  }
+
+  function updateInstallButtons() {
+    const show = !isStandalonePwa() && (Boolean(deferredInstallPrompt) || isIosDevice());
+    document.querySelectorAll('[data-pwa-install]').forEach((btn) => {
+      btn.classList.toggle('hidden', !show);
+    });
+  }
+
+  function initPwa() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      updateInstallButtons();
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      updateInstallButtons();
+      showToast('App Circolo Busen installata sul dispositivo!', 'success');
+    });
+    document.querySelectorAll('[data-pwa-install]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice.catch(() => {});
+          deferredInstallPrompt = null;
+          updateInstallButtons();
+        } else {
+          openModal('modal-install-ios');
+        }
+      });
+    });
+    updateInstallButtons();
+  }
+
   // ==================== BOOTSTRAP ====================
   async function init() {
     loadState();
     setupDialogFallbacks();
     bindDelegatedActions();
     bindStaticHandlers();
+    initPwa();
 
     // 1. Check if opened from a WhatsApp public match link (?club=...&match=... or #match=...)
     const incoming = parseIncomingMatchLink();
