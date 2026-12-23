@@ -1695,7 +1695,7 @@
     populatePackageSelect(presetKey || 'tennis-single-5');
     if ($('pkg-client')) $('pkg-client').value = '';
     if ($('pkg-phone')) $('pkg-phone').value = '';
-    if ($('pkg-coach')) $('pkg-coach').value = '';
+    if ($('pkg-coach')) $('pkg-coach').value = 'Andrea Del Pace';
     if ($('pkg-notes')) $('pkg-notes').value = '';
     if ($('pkg-date')) $('pkg-date').value = C.offsetDate(0);
     if ($('pkg-record-tx')) $('pkg-record-tx').checked = can('finance_write');
