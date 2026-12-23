@@ -604,6 +604,55 @@
 
       <!-- ============ 3. SCUOLE & MAESTRI ============ -->
       <section id="sec-schools" class="hidden space-y-5 fade-in">
+        <!-- Listino Lezioni & Pacchetti Tennis -->
+        <div class="club-card p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-extrabold text-[#0F2540] uppercase tracking-wider">Listino Lezioni & Pacchetti Tennis</h2>
+              <p class="text-xs text-slate-500">Clicca su una tipologia per venderla e tracciare in automatico le lezioni svolte e residue.</p>
+            </div>
+            <button type="button" id="btn-new-package" data-role-action="school_write" class="btn-emerald !min-h-9 !text-xs shrink-0">+ Vendi Lezione / Pacchetto</button>
+          </div>
+          <div id="tennis-catalog-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-3.5"></div>
+        </div>
+
+        <!-- Alert Pacchetti in Scadenza / Esauriti -->
+        <div id="packages-alerts" class="hidden space-y-2"></div>
+
+        <!-- Pacchetti Acquistati & Tracciamento Lezioni -->
+        <div class="club-card overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 id="packages-table-caption" class="text-xs font-extrabold uppercase tracking-wider text-[#0F2540]">Pacchetti Clienti & Lezioni Svolte</h2>
+              <p id="packages-summary-sub" class="text-xs text-slate-500 mt-0.5">0 attivi · 0 in esaurimento</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input type="text" id="package-search" placeholder="Cerca cliente o maestro..." class="club-input !w-auto !min-h-9 !text-xs">
+              <select id="package-status-filter" class="club-input !w-auto !min-h-9 !text-xs font-semibold">
+                <option value="">Tutti gli stati</option>
+                <option value="ACTIVE">Attivi</option>
+                <option value="LOW">In esaurimento (≤ 2)</option>
+                <option value="DONE">Esauriti</option>
+              </select>
+            </div>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="packages-table-caption" class="table-wrapper">
+            <table class="club-table responsive-stack-table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Tipologia</th>
+                  <th>Progresso</th>
+                  <th>Residue</th>
+                  <th>Pagamento</th>
+                  <th class="text-right">Azioni</th>
+                </tr>
+              </thead>
+              <tbody id="packages-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex flex-wrap gap-2">
             <input type="text" id="student-search" placeholder="Cerca allievo o tutore..." class="club-input !w-auto !min-h-10 !text-xs">
@@ -1248,6 +1297,63 @@
         <button type="button" data-close-dialog="modal-install-ios" class="btn-primary w-full">Ho capito</button>
       </div>
     </div>
+  </dialog>
+
+  <!-- Sell Tennis Lesson / Package -->
+  <dialog id="modal-package" closedby="any" aria-labelledby="modal-pkg-title" class="club-dialog">
+    <div class="px-6 py-4 bg-[#157A4B] text-white flex items-center justify-between gap-2">
+      <h1 id="modal-pkg-title" class="text-base font-extrabold">Vendi Lezione / Pacchetto Tennis</h1>
+      <button type="button" data-close-dialog="modal-package" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="form-package" class="p-6 space-y-3.5 text-xs">
+      <div>
+        <label for="pkg-select" class="block font-bold text-slate-600 mb-1">Tipologia Lezione / Pacchetto</label>
+        <select id="pkg-select" required class="club-input font-semibold"></select>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="pkg-client" class="block font-bold text-slate-600 mb-1">Nome Cliente (o Coppia) *</label>
+          <input type="text" id="pkg-client" required placeholder="Es. Marco Bellini" class="club-input">
+        </div>
+        <div>
+          <label for="pkg-phone" class="block font-bold text-slate-600 mb-1">Telefono WhatsApp</label>
+          <input type="tel" id="pkg-phone" placeholder="Es. 333 1234567" class="club-input">
+        </div>
+        <div>
+          <label for="pkg-coach" class="block font-bold text-slate-600 mb-1">Maestro</label>
+          <input type="text" id="pkg-coach" placeholder="Es. Maestro G. Conti" class="club-input">
+        </div>
+        <div>
+          <label for="pkg-date" class="block font-bold text-slate-600 mb-1">Data acquisto</label>
+          <input type="date" id="pkg-date" required class="club-input">
+        </div>
+        <div>
+          <label for="pkg-price" class="block font-bold text-slate-600 mb-1">Prezzo (€)</label>
+          <input type="number" id="pkg-price" required min="0" step="0.5" class="club-input font-mono-code font-bold">
+        </div>
+        <div>
+          <label for="pkg-method" class="block font-bold text-slate-600 mb-1">Modalità di pagamento</label>
+          <select id="pkg-method" class="club-input">
+            <option value="Nexi (Carta)">Nexi (Carta)</option>
+            <option value="SumUp (Carta)">SumUp (Carta)</option>
+            <option value="Cash">Cash</option>
+            <option value="Bonifico">Bonifico</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label for="pkg-notes" class="block font-bold text-slate-600 mb-1">Note (opzionale)</label>
+        <input type="text" id="pkg-notes" placeholder="Es. orari preferiti, secondo giocatore della coppia..." class="club-input">
+      </div>
+      <label class="flex items-center gap-2.5 p-3 rounded-xl bg-[#F6F3EC] border border-slate-200/70 font-semibold text-[#0F2540] cursor-pointer">
+        <input type="checkbox" id="pkg-record-tx" checked class="w-4 h-4 accent-[#157A4B]">
+        <span>Registra subito l'incasso in <strong>Prima Nota</strong></span>
+      </label>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-dialog="modal-package" class="btn-ghost">Annulla</button>
+        <button type="submit" class="btn-emerald">Conferma Vendita</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- Toast Container -->

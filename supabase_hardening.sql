@@ -328,6 +328,41 @@ CREATE POLICY "giornate_staff_all" ON public.giornate FOR ALL TO authenticated
   USING (public.current_user_role('circolo-busen') IN ('admin', 'staff'))
   WITH CHECK (public.current_user_role('circolo-busen') IN ('admin', 'staff'));
 
+-- school_packages (Lezioni & Pacchetti Tennis con tracciamento residuo): admin/staff/coach autenticati
+CREATE TABLE IF NOT EXISTS public.school_packages (
+  id text PRIMARY KEY,
+  club_id text NOT NULL DEFAULT 'circolo-busen',
+  client_name text NOT NULL,
+  client_phone text DEFAULT '',
+  sport text NOT NULL DEFAULT 'Tennis',
+  package_key text NOT NULL,
+  package_name text NOT NULL,
+  total_lessons integer NOT NULL CHECK (total_lessons > 0),
+  used_lessons integer NOT NULL DEFAULT 0 CHECK (used_lessons >= 0),
+  price numeric(10,2) NOT NULL DEFAULT 0,
+  payment_method text NOT NULL DEFAULT 'Nexi (Carta)',
+  coach text DEFAULT '',
+  purchased_at date NOT NULL DEFAULT current_date,
+  history jsonb NOT NULL DEFAULT '[]'::jsonb,
+  notes text DEFAULT '',
+  created_at timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_school_packages_club ON public.school_packages (club_id, created_at DESC);
+ALTER TABLE public.school_packages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "packages_team_select" ON public.school_packages;
+DROP POLICY IF EXISTS "packages_team_insert" ON public.school_packages;
+DROP POLICY IF EXISTS "packages_team_update" ON public.school_packages;
+DROP POLICY IF EXISTS "packages_team_delete" ON public.school_packages;
+CREATE POLICY "packages_team_select" ON public.school_packages FOR SELECT TO authenticated
+  USING (public.current_user_role(club_id) IN ('admin', 'staff', 'coach'));
+CREATE POLICY "packages_team_insert" ON public.school_packages FOR INSERT TO authenticated
+  WITH CHECK (public.current_user_role(club_id) IN ('admin', 'staff', 'coach'));
+CREATE POLICY "packages_team_update" ON public.school_packages FOR UPDATE TO authenticated
+  USING (public.current_user_role(club_id) IN ('admin', 'staff', 'coach'))
+  WITH CHECK (public.current_user_role(club_id) IN ('admin', 'staff', 'coach'));
+CREATE POLICY "packages_team_delete" ON public.school_packages FOR DELETE TO authenticated
+  USING (public.current_user_role(club_id) IN ('admin', 'staff', 'coach'));
+
 -- ============================================================================
 -- 7. PROMUOVI IL TUO ACCOUNT ADMIN (sostituisci la tua email e lancia da SQL Editor!)
 -- ============================================================================

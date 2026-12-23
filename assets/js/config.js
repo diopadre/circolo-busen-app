@@ -391,6 +391,23 @@
     }
   ];
 
+  // Official Tennis lessons & packages catalog (exact pricing)
+  const TENNIS_PACKAGES_CATALOG = [
+    // Lezioni a seduta
+    { key: 'tennis-single-1', group: 'seduta', name: 'Lezione Singola', total: 1, price: 30, label: '1 lezione' },
+    { key: 'tennis-pair-1', group: 'seduta', name: 'Lezione di Coppia', total: 1, price: 40, label: '1 lezione' },
+    { key: 'tennis-triple-1', group: 'seduta', name: 'Lezione Tripla', total: 1, price: 45, label: '1 lezione' },
+    { key: 'tennis-quad-1', group: 'seduta', name: 'Lezione Quadrupla', total: 1, price: 60, label: '1 lezione' },
+    // Pacchetti singole
+    { key: 'tennis-single-3', group: 'singola', name: 'Pacchetto 3 Lezioni Singole', total: 3, price: 85, label: '3 lezioni' },
+    { key: 'tennis-single-5', group: 'singola', name: 'Pacchetto 5 Lezioni Singole', total: 5, price: 135, label: '5 lezioni' },
+    { key: 'tennis-single-10p1', group: 'singola', name: 'Pacchetto 10+1 Gratis (Singole)', total: 11, price: 280, label: '10+1 gratis (11)' },
+    // Pacchetti coppia
+    { key: 'tennis-pair-3', group: 'coppia', name: 'Pacchetto 3 Lezioni Coppia', total: 3, price: 115, label: '3 lezioni' },
+    { key: 'tennis-pair-5', group: 'coppia', name: 'Pacchetto 5 Lezioni Coppia', total: 5, price: 195, label: '5 lezioni' },
+    { key: 'tennis-pair-10p1', group: 'coppia', name: 'Pacchetto 10+1 Gratis (Coppia)', total: 11, price: 380, label: '10+1 gratis (11)' }
+  ];
+
   window.ClubConfig = {
     STORAGE_KEY_SUITE,
     DEFAULT_CLUB_ID,
@@ -403,6 +420,7 @@
     ROLE_PERMISSIONS,
     GIORNALIERA_PAYMENT_KEYS,
     GIORNALIERA_SECTIONS,
+    TENNIS_PACKAGES_CATALOG,
     isSecretKey,
     escapeHtml,
     safeSetHTML,

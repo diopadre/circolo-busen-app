@@ -39,6 +39,7 @@
       members: [],
       courses: [],
       students: [],
+      packages: [],
       transactions: [],
       matches: [],
       courtBookings: [],
@@ -82,6 +83,7 @@
     if (!Array.isArray(state.members)) state.members = [];
     if (!Array.isArray(state.courses)) state.courses = [];
     if (!Array.isArray(state.students)) state.students = [];
+    if (!Array.isArray(state.packages)) state.packages = [];
     if (!Array.isArray(state.transactions)) state.transactions = [];
     if (!Array.isArray(state.makeups)) state.makeups = [];
     if (!Array.isArray(state.checklist)) state.checklist = getDefaultState().checklist;
@@ -779,6 +781,7 @@
     if (res.members !== null) state.members = res.members;
     if (res.courses !== null) state.courses = res.courses;
     if (res.students !== null) state.students = res.students;
+    if (res.packages !== null) state.packages = res.packages;
     if (res.transactions !== null) state.transactions = res.transactions;
     saveState();
     renderAll();
@@ -857,6 +860,7 @@
     renderStudents();
     renderSchoolGrid();
     renderMakeups();
+    renderPackages();
     renderMembers();
     renderTransactions();
     renderChecklist();
@@ -1547,6 +1551,271 @@
     showToast(`Incasso registrato in Prima Nota (${method})!`, 'success');
   }
 
+  // ==================== TENNIS LESSONS & PACKAGES ====================
+  function renderTennisCatalog() {
+    const grid = $('tennis-catalog-grid');
+    if (!grid) return;
+    const groups = [
+      { key: 'seduta', title: 'Lezioni a Seduta', tone: 'bg-[#FBECE6]/70 border-[#C25934]/25', badge: 'sport-tennis' },
+      { key: 'singola', title: 'Pacchetti Singole', tone: 'bg-[#E2F1F4]/60 border-[#1F6B7A]/25', badge: 'sport-padel' },
+      { key: 'coppia', title: 'Pacchetti Coppia', tone: 'bg-emerald-50/70 border-emerald-200', badge: 'sport-pickleball' }
+    ];
+    grid.innerHTML = groups.map((g) => {
+      const items = C.TENNIS_PACKAGES_CATALOG.filter((it) => it.group === g.key);
+      return `
+        <div class="rounded-2xl border p-3.5 space-y-2 ${g.tone}">
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#0F2540]">${esc(g.title)}</p>
+          <div class="space-y-1.5">
+            ${items.map((it) => `
+              <button type="button" data-action="sell-package" data-id="${esc(it.key)}" class="w-full text-left px-3 py-2 rounded-xl bg-white border border-slate-200/80 hover:border-[#0F2540]/40 flex items-center justify-between gap-2 transition cursor-pointer">
+                <div class="min-w-0">
+                  <p class="text-xs font-extrabold text-[#0F2540] truncate">${esc(it.name)}</p>
+                  <p class="text-[10px] text-slate-500">${esc(it.label)}</p>
+                </div>
+                <span class="font-mono-code text-xs font-extrabold text-emerald-700 shrink-0">${esc(C.formatCurrency(it.price))}</span>
+              </button>`).join('')}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function packageStatus(pkg) {
+    const remaining = Math.max(0, (Number(pkg.totalLessons) || 1) - (Number(pkg.usedLessons) || 0));
+    if (remaining === 0) return { code: 'DONE', remaining, label: 'ESAURITO', cls: 'bg-rose-100 text-rose-800' };
+    if (pkg.totalLessons > 1 && remaining <= 2) return { code: 'LOW', remaining, label: remaining === 1 ? 'ULTIMA LEZIONE!' : 'QUASI FINITO (2)', cls: 'bg-amber-100 text-amber-800' };
+    return { code: 'ACTIVE', remaining, label: `${remaining} residue`, cls: 'bg-emerald-100 text-emerald-800' };
+  }
+
+  function renderPackages() {
+    renderTennisCatalog();
+    const list = state.packages || [];
+    const alertsBox = $('packages-alerts');
+    const tb = $('packages-tbody');
+    const sub = $('packages-summary-sub');
+
+    const activeCount = list.filter((p) => packageStatus(p).code !== 'DONE').length;
+    const lowOrDone = list.filter((p) => {
+      const st = packageStatus(p);
+      return p.totalLessons > 1 && (st.code === 'LOW' || st.code === 'DONE');
+    });
+    if (sub) {
+      sub.textContent = `${activeCount} attivi · ${lowOrDone.length} da rinnovare / in esaurimento`;
+    }
+
+    if (alertsBox) {
+      if (lowOrDone.length) {
+        alertsBox.classList.remove('hidden');
+        alertsBox.innerHTML = `
+          <div class="rounded-2xl p-4 bg-amber-50 border border-amber-200 space-y-2.5">
+            <p class="text-xs font-extrabold uppercase tracking-wider text-amber-900">Avvisi Pacchetti in Esaurimento / Terminati (${lowOrDone.length})</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+              ${lowOrDone.map((p) => {
+                const st = packageStatus(p);
+                return `
+                  <div class="px-3.5 py-2.5 rounded-xl bg-white border border-amber-200/80 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                      <p class="font-extrabold text-[#0F2540] truncate">${esc(p.clientName)} <span class="font-normal text-slate-500">· ${esc(p.packageName)}</span></p>
+                      <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${st.cls}">${esc(st.label)} (${p.usedLessons}/${p.totalLessons})</span>
+                    </div>
+                    <button type="button" data-action="pkg-wa" data-id="${esc(p.id)}" class="btn-emerald !min-h-7 !px-2.5 !py-1 !text-[10px] shrink-0">WA</button>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      } else {
+        alertsBox.classList.add('hidden');
+        alertsBox.innerHTML = '';
+      }
+    }
+
+    if (!tb) return;
+    const q = ($('package-search')?.value || '').toLowerCase();
+    const sf = $('package-status-filter')?.value || '';
+    const rows = list.filter((p) => {
+      const st = packageStatus(p).code;
+      return (!sf || st === sf) && (!q || `${p.clientName} ${p.coach} ${p.packageName}`.toLowerCase().includes(q));
+    });
+
+    tb.innerHTML = rows.length
+      ? rows.map((p) => {
+          const st = packageStatus(p);
+          const pct = Math.min(100, Math.round(((Number(p.usedLessons) || 0) / Math.max(1, Number(p.totalLessons) || 1)) * 100));
+          const lastDate = Array.isArray(p.history) && p.history.length ? C.formatDateIT(p.history[p.history.length - 1]) : '—';
+          return `
+            <tr>
+              <th>
+                ${esc(p.clientName)}
+                ${p.coach ? `<span class="block text-[10px] font-normal text-slate-500">${esc(p.coach)}</span>` : ''}
+                ${p.clientPhone ? `<span class="block text-[10px] font-normal text-slate-400">${esc(p.clientPhone)}</span>` : ''}
+              </th>
+              <td data-label="Tipologia">
+                <span class="font-bold text-[#0F2540]">${esc(p.packageName)}</span>
+                <span class="block text-[10px] text-slate-400">Acq. ${esc(C.formatDateIT(p.purchasedAt))} · Ultima: ${esc(lastDate)}</span>
+              </td>
+              <td data-label="Progresso">
+                <div class="w-28 space-y-1 ml-auto sm:ml-0">
+                  <div class="flex justify-between text-[10px] font-mono-code font-bold text-slate-600">
+                    <span>${p.usedLessons}/${p.totalLessons}</span>
+                    <span>${pct}%</span>
+                  </div>
+                  <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full ${st.code === 'DONE' ? 'bg-rose-500' : st.code === 'LOW' ? 'bg-amber-500' : 'bg-[#157A4B]'}" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              </td>
+              <td data-label="Residue"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${st.cls}">${esc(st.label)}</span></td>
+              <td data-label="Pagamento">
+                <span class="font-mono-code font-bold text-[#0F2540]">${esc(C.formatCurrency(p.price))}</span>
+                <span class="block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold inline-block ${C.paymentBadgeClass(p.paymentMethod)}">${esc(C.normalizePaymentMethod(p.paymentMethod))}</span>
+              </td>
+              <td data-actions="true">
+                <div class="flex flex-wrap gap-1.5 justify-end">
+                  ${st.remaining > 0 && can('school_write') ? `<button type="button" data-action="pkg-use" data-id="${esc(p.id)}" class="btn-primary !min-h-7 !px-2.5 !py-1 !text-[10px]">+1 Svolta</button>` : ''}
+                  ${p.usedLessons > 0 && can('school_write') ? `<button type="button" data-action="pkg-undo" data-id="${esc(p.id)}" class="btn-ghost !min-h-7 !px-2 !py-1 !text-[10px]" title="Annulla ultima lezione">-1</button>` : ''}
+                  <button type="button" data-action="pkg-wa" data-id="${esc(p.id)}" class="btn-emerald !min-h-7 !px-2.5 !py-1 !text-[10px]">WA</button>
+                  ${can('school_write') ? `<button type="button" data-action="pkg-delete" data-id="${esc(p.id)}" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 text-[10px] font-bold cursor-pointer">Elimina</button>` : ''}
+                </div>
+              </td>
+            </tr>`;
+        }).join('')
+      : `<tr><td colspan="6" class="text-center py-8 text-xs text-slate-400">Nessun pacchetto o lezione registrata. Clicca su una voce del listino qui sopra per iniziare!</td></tr>`;
+  }
+
+  function populatePackageSelect(selectedKey) {
+    const sel = $('pkg-select');
+    if (!sel) return;
+    sel.innerHTML = C.TENNIS_PACKAGES_CATALOG.map(
+      (it) => `<option value="${esc(it.key)}" ${it.key === selectedKey ? 'selected' : ''}>${esc(it.name)} — ${esc(C.formatCurrency(it.price))} (${esc(it.label)})</option>`
+    ).join('');
+    const chosen = C.TENNIS_PACKAGES_CATALOG.find((it) => it.key === (selectedKey || sel.value)) || C.TENNIS_PACKAGES_CATALOG[0];
+    if ($('pkg-price')) $('pkg-price').value = chosen.price;
+  }
+
+  function openPackageModal(presetKey) {
+    populatePackageSelect(presetKey || 'tennis-single-5');
+    if ($('pkg-client')) $('pkg-client').value = '';
+    if ($('pkg-phone')) $('pkg-phone').value = '';
+    if ($('pkg-coach')) $('pkg-coach').value = '';
+    if ($('pkg-notes')) $('pkg-notes').value = '';
+    if ($('pkg-date')) $('pkg-date').value = C.offsetDate(0);
+    if ($('pkg-record-tx')) $('pkg-record-tx').checked = can('finance_write');
+    openModal('modal-package');
+  }
+
+  async function savePackage(e) {
+    e.preventDefault();
+    const key = $('pkg-select')?.value || '';
+    const item = C.TENNIS_PACKAGES_CATALOG.find((it) => it.key === key) || C.TENNIS_PACKAGES_CATALOG[0];
+    const price = parseFloat($('pkg-price')?.value) || item.price;
+    const method = C.normalizePaymentMethod($('pkg-method')?.value);
+    const clientName = $('pkg-client')?.value.trim() || '';
+    if (!clientName) return;
+
+    const pkg = {
+      id: C.generateId('pkg'),
+      club_id: getActiveClubId(),
+      clientName,
+      clientPhone: $('pkg-phone')?.value.trim() || '',
+      sport: 'Tennis',
+      packageKey: item.key,
+      packageName: item.name,
+      totalLessons: item.total,
+      usedLessons: 0,
+      price,
+      paymentMethod: method,
+      coach: $('pkg-coach')?.value.trim() || '',
+      purchasedAt: $('pkg-date')?.value || C.offsetDate(0),
+      history: [],
+      notes: $('pkg-notes')?.value.trim() || ''
+    };
+    const res = await DA.upsertPackage(state.cloudConfig, pkg);
+    if (!res.ok) {
+      showToast(`Errore salvataggio pacchetto: ${res.error}`, 'error');
+      return;
+    }
+    state.packages.unshift(pkg);
+
+    // Optional automatic Prima Nota entry
+    if ($('pkg-record-tx')?.checked && can('finance_write')) {
+      const tx = {
+        id: C.generateId('tx'),
+        club_id: getActiveClubId(),
+        data: pkg.purchasedAt,
+        tipo: 'Entrata',
+        categoria: 'Lezioni Tennis / Pacchetti',
+        sport: 'Tennis',
+        descrizione: `${pkg.packageName} — ${pkg.clientName}`,
+        metodo: method,
+        importo: price
+      };
+      const txRes = await DA.upsertTransaction(state.cloudConfig, tx);
+      if (txRes.ok) state.transactions.unshift(tx);
+    }
+
+    recordAudit('PACKAGE_SALE', `${pkg.packageName} → ${pkg.clientName} (${C.formatCurrency(price)} · ${method})`);
+    saveState();
+    closeModal('modal-package');
+    renderAll();
+    showToast(`${pkg.packageName} assegnato a ${pkg.clientName}!`, 'success');
+  }
+
+  async function handlePackageStep(id, delta) {
+    const p = state.packages.find((x) => x.id === id);
+    if (!p) return;
+    if (delta > 0) {
+      if (p.usedLessons >= p.totalLessons) return;
+      p.usedLessons += 1;
+      p.history = [...(Array.isArray(p.history) ? p.history : []), C.offsetDate(0)];
+    } else if (delta < 0) {
+      if (p.usedLessons <= 0) return;
+      p.usedLessons -= 1;
+      p.history = Array.isArray(p.history) ? p.history.slice(0, -1) : [];
+    }
+    const res = await DA.upsertPackage(state.cloudConfig, p);
+    if (!res.ok) {
+      showToast(`Errore aggiornamento: ${res.error}`, 'error');
+      return;
+    }
+    saveState();
+    renderAll();
+    const st = packageStatus(p);
+    if (delta > 0) {
+      if (st.remaining === 0) {
+        showToast(`ATTENZIONE: pacchetto di ${p.clientName} ESAURITO! (${p.usedLessons}/${p.totalLessons})`, 'error');
+      } else if (st.remaining <= 2 && p.totalLessons > 1) {
+        showToast(`Avviso: a ${p.clientName} rimangono solo ${st.remaining} lezioni!`, 'warn');
+      } else {
+        showToast(`Lezione segnata (${p.usedLessons}/${p.totalLessons}) — ${st.remaining} residue.`, 'success');
+      }
+    } else {
+      showToast(`Ultima lezione annullata (${p.usedLessons}/${p.totalLessons}).`);
+    }
+  }
+
+  async function handlePackageDelete(id) {
+    if (!window.confirm('Eliminare questo pacchetto / lezione?')) return;
+    const res = await DA.deletePackage(state.cloudConfig, id);
+    if (!res.ok) {
+      showToast(`Errore eliminazione: ${res.error}`, 'error');
+      return;
+    }
+    state.packages = state.packages.filter((x) => x.id !== id);
+    saveState();
+    renderAll();
+    showToast('Pacchetto eliminato.');
+  }
+
+  function sendPackageWA(id) {
+    const p = state.packages.find((x) => x.id === id);
+    if (!p) return;
+    const st = packageStatus(p);
+    const phone = String(p.clientPhone || '').replace(/\D/g, '');
+    const msg = st.remaining === 0
+      ? `Ciao ${p.clientName}, il tuo *${p.packageName}* è completato (${p.usedLessons}/${p.totalLessons} lezioni svolte)! Quando vuoi siamo pronti per rinnovarlo al Circolo Busen. 🎾`
+      : `Ciao ${p.clientName}, ti aggiorniamo sul tuo *${p.packageName}* al Circolo Busen: ${p.usedLessons}/${p.totalLessons} lezioni svolte, ne rimangono *${st.remaining}*! 🎾`;
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+  }
+
   // ==================== SCHOOLS & COACHES ====================
   function renderStudents() {
     const tb = $('students-tbody');
@@ -2158,6 +2427,11 @@
         case 'cashin-student': openCashInModal('student', id); break;
         case 'unblock-court': handleUnblockCourt(id); break;
         case 'inc-att': handleIncAttendance(id); break;
+        case 'sell-package': openPackageModal(id); break;
+        case 'pkg-use': handlePackageStep(id, 1); break;
+        case 'pkg-undo': handlePackageStep(id, -1); break;
+        case 'pkg-wa': sendPackageWA(id); break;
+        case 'pkg-delete': handlePackageDelete(id); break;
         case 'edit-student': openStudentModal(id); break;
         case 'delete-student': handleDeleteStudent(id); break;
         case 'delete-course': handleDeleteCourse(id); break;
@@ -2242,7 +2516,15 @@
       showToast('Regolamento salvato!');
     });
 
-    // Schools
+    // Schools & Tennis Packages
+    $('btn-new-package')?.addEventListener('click', () => openPackageModal('tennis-single-5'));
+    $('pkg-select')?.addEventListener('change', (e) => {
+      const it = C.TENNIS_PACKAGES_CATALOG.find((x) => x.key === e.target.value);
+      if (it && $('pkg-price')) $('pkg-price').value = it.price;
+    });
+    $('form-package')?.addEventListener('submit', savePackage);
+    $('package-search')?.addEventListener('input', renderPackages);
+    $('package-status-filter')?.addEventListener('change', renderPackages);
     $('student-search')?.addEventListener('input', renderStudents);
     $('student-sport-filter')?.addEventListener('change', renderStudents);
     $('btn-new-student')?.addEventListener('click', () => openStudentModal(null));

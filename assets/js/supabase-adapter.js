@@ -759,6 +759,79 @@
     return { ok: true };
   }
 
+  function mapPackageFromDb(row) {
+    return {
+      id: row.id,
+      club_id: row.club_id || C.DEFAULT_CLUB_ID,
+      clientName: row.client_name || '',
+      clientPhone: row.client_phone || '',
+      sport: row.sport || 'Tennis',
+      packageKey: row.package_key || '',
+      packageName: row.package_name || '',
+      totalLessons: Math.max(1, Number(row.total_lessons) || 1),
+      usedLessons: Math.max(0, Number(row.used_lessons) || 0),
+      price: Number(row.price) || 0,
+      paymentMethod: C.normalizePaymentMethod(row.payment_method),
+      coach: row.coach || '',
+      purchasedAt: row.purchased_at || C.offsetDate(0),
+      history: Array.isArray(row.history) ? row.history : [],
+      notes: row.notes || ''
+    };
+  }
+
+  function mapPackageToDb(p, clubId) {
+    return {
+      id: p.id,
+      club_id: p.club_id || clubId || C.DEFAULT_CLUB_ID,
+      client_name: p.clientName,
+      client_phone: p.clientPhone || '',
+      sport: p.sport || 'Tennis',
+      package_key: p.packageKey || 'custom',
+      package_name: p.packageName,
+      total_lessons: Math.max(1, Number(p.totalLessons) || 1),
+      used_lessons: Math.max(0, Number(p.usedLessons) || 0),
+      price: Number(p.price) || 0,
+      payment_method: C.normalizePaymentMethod(p.paymentMethod),
+      coach: p.coach || '',
+      purchased_at: p.purchasedAt || C.offsetDate(0),
+      history: Array.isArray(p.history) ? p.history : [],
+      notes: p.notes || ''
+    };
+  }
+
+  async function fetchPackages(cloudConfig) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: false, data: [] };
+    const { data, error } = await client
+      .from('school_packages')
+      .select('id,club_id,client_name,client_phone,sport,package_key,package_name,total_lessons,used_lessons,price,payment_method,coach,purchased_at,history,notes,created_at')
+      .eq('club_id', cfg.clubId)
+      .order('created_at', { ascending: false });
+    if (error) return { ok: false, error: error.message, data: [] };
+    return { ok: true, data: (data || []).map(mapPackageFromDb) };
+  }
+
+  async function upsertPackage(cloudConfig, pkg) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: true, local: true };
+    const { error } = await client
+      .from('school_packages')
+      .upsert(mapPackageToDb(pkg, cfg.clubId), { onConflict: 'id' });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }
+
+  async function deletePackage(cloudConfig, id) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: true, local: true };
+    const { error } = await client.from('school_packages').delete().eq('id', id).eq('club_id', cfg.clubId);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }
+
   async function pullAll(cloudConfig) {
     const cfg = getConfig(cloudConfig);
     if (!isSupabaseMode(cfg)) return { ok: false, reason: 'local' };
@@ -768,7 +841,8 @@
       fetchMembers(cfg),
       fetchCourses(cfg),
       fetchStudents(cfg),
-      fetchTransactions(cfg)
+      fetchTransactions(cfg),
+      fetchPackages(cfg)
     ]);
 
     const errors = [];
@@ -780,14 +854,15 @@
     };
 
     return {
-      ok: errors.length < 6,
+      ok: errors.length < 7,
       errors,
       matches: pick(0, 'matches'),
       courtBookings: pick(1, 'court_bookings'),
       members: pick(2, 'members'),
       courses: pick(3, 'school_courses'),
       students: pick(4, 'school_students'),
-      transactions: pick(5, 'transactions')
+      transactions: pick(5, 'transactions'),
+      packages: pick(6, 'school_packages')
     };
   }
 
@@ -997,6 +1072,9 @@
     fetchTransactions,
     upsertTransaction,
     deleteTransaction,
+    fetchPackages,
+    upsertPackage,
+    deletePackage,
     fetchGiornata,
     saveGiornata,
     listGiornate,
