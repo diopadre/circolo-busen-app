@@ -1,0 +1,20 @@
+{
+  "name": "ClubManager Pro · Circolo Busen",
+  "short_name": "Circolo Busen",
+  "description": "Gestionale multisportivo Tennis, Padel e Pickleball — 7 campi, matchmaking WhatsApp, scuole, soci e Prima Nota.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F6F3EC",
+  "theme_color": "#0F2540",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

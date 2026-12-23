@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F2540"/>
+      <stop offset="100%" stop-color="#193A5E"/>
+    </linearGradient>
+    <linearGradient id="clay" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D96E45"/>
+      <stop offset="100%" stop-color="#B84B27"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+  <!-- Court outline -->
+  <rect x="24" y="26" width="80" height="76" rx="10" stroke="#F6F3EC" stroke-opacity="0.22" stroke-width="2.5"/>
+  <line x1="64" y1="26" x2="64" y2="102" stroke="#F6F3EC" stroke-opacity="0.3" stroke-width="2.5"/>
+  <line x1="24" y1="64" x2="104" y2="64" stroke="#F6F3EC" stroke-opacity="0.2" stroke-width="2"/>
+  <!-- Accent racket head + handle -->
+  <ellipse cx="52" cy="52" rx="17" ry="21" transform="rotate(-32 52 52)" stroke="url(#clay)" stroke-width="5.5"/>
+  <line x1="63" y1="70" x2="78" y2="94" stroke="url(#clay)" stroke-width="5.5" stroke-linecap="round"/>
+  <!-- Emerald tennis/padel ball -->
+  <circle cx="84" cy="46" r="11" fill="#18925A"/>
+  <path d="M76 39C79.5 42.5 79.5 49.5 76 53" stroke="#F6F3EC" stroke-width="2" stroke-linecap="round"/>
+  <path d="M92 39C88.5 42.5 88.5 49.5 92 53" stroke="#F6F3EC" stroke-width="2" stroke-linecap="round"/>
+</svg>

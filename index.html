@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ClubManager Pro Suite v2.0 · Circolo Busen</title>
+  <meta name="description" content="Gestionale multisportivo Circolo Busen: 7 campi Tennis, Padel e Pickleball, matchmaking WhatsApp con chiusura automatica 4/4, scuole, soci e Prima Nota.">
+  <meta name="theme-color" content="#0F2540">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Circolo Busen">
+
+  <!-- OpenGraph (WhatsApp Link Preview) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="Circolo Busen · Partite Aperte & ClubManager Pro">
+  <meta property="og:description" content="Unisciti alle partite aperte di Padel, Tennis e Pickleball in 1 clic. Al 4° giocatore il campo si blocca automaticamente.">
+  <meta property="og:image" content="assets/icon.svg">
+
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <!-- Editorial Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            display: ['"Fraunces"', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          },
+          colors: {
+            clubnavy: { DEFAULT: '#0F2540', deep: '#09182B', soft: '#1B3B63' },
+            clubclay: { DEFAULT: '#C25934', soft: '#FBECE6' },
+            clubteal: { DEFAULT: '#1F6B7A', soft: '#E2F1F4' },
+            clubgreen: { DEFAULT: '#157A4B', dark: '#0F5E39', soft: '#E3F6EC' },
+            clubivory: '#F6F3EC'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Custom Design System -->
+  <link rel="stylesheet" href="assets/styles.css">
+
+  <!-- Pinned Dependencies -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body class="antialiased text-[#0F2540]">
+
+  <!-- ===================================================================== -->
+  <!-- 1. PUBLIC PLAYER VIEW (NO LOGIN REQUIRED — ZERO ADMIN/SENSITIVE DATA) -->
+  <!-- ===================================================================== -->
+  <div id="view-player" class="hidden min-h-dvh flex flex-col">
+    <header class="sticky top-0 z-30 bg-[#F6F3EC]/92 backdrop-blur-md border-b border-slate-200/70">
+      <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="assets/icon.svg" alt="Circolo Busen" class="w-9 h-9 rounded-xl shadow-sm shrink-0">
+          <div class="min-w-0">
+            <p class="font-display text-base font-bold leading-tight text-[#0F2540] truncate">Circolo Busen</p>
+            <p class="text-[11px] font-semibold text-slate-500">Iscrizione Partita Aperta</p>
+          </div>
+        </div>
+        <span id="player-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono-code font-bold bg-white border border-slate-200 text-slate-600 shrink-0">
+          <span class="pulse-dot is-offline"></span>
+          <span>Sync</span>
+        </span>
+      </div>
+    </header>
+
+    <main id="player-view-body" class="flex-1 max-w-2xl w-full mx-auto px-4 py-5 sm:py-7"></main>
+
+    <footer class="max-w-2xl w-full mx-auto px-4 pb-8 pt-2 text-center space-y-1.5">
+      <p class="text-[11px] text-slate-500">7 Campi: 2 Tennis Terra Rossa · 2 Pickleball · 3 Padel (2 Indoor, 1 Scoperto)</p>
+      <a href="./" class="inline-block text-[11px] font-bold text-[#1F6B7A] hover:underline">Area riservata Staff & Direzione</a>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. AUTH VIEW (REAL SUPABASE AUTH — EMAIL + PASSWORD + FIRST ACCESS)   -->
+  <!-- ===================================================================== -->
+  <div id="view-auth" class="hidden min-h-dvh flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 club-card overflow-hidden">
+      <!-- Brand Panel -->
+      <aside class="lg:col-span-5 club-hero-surface text-white p-7 sm:p-9 flex flex-col justify-between gap-8">
+        <div class="relative space-y-5">
+          <div class="flex items-center gap-3">
+            <img src="assets/icon.svg" alt="Circolo Busen" class="w-12 h-12 rounded-2xl shadow-lg border border-white/15">
+            <div>
+              <span class="inline-block text-[10px] font-mono-code uppercase tracking-widest px-2 py-0.5 rounded bg-white/15 text-white">Suite v2.0</span>
+              <h1 class="font-display text-2xl font-bold leading-tight mt-1">ClubManager Pro</h1>
+            </div>
+          </div>
+          <p class="text-sm text-white/85 leading-relaxed">
+            La cabina di regia del <strong>Circolo Busen</strong>: 7 campi sincronizzati in tempo reale, matchmaking WhatsApp con blocco automatico 4/4, scuole, certificati medici e Prima Nota unificata.
+          </p>
+          <div class="grid grid-cols-2 gap-2.5 text-xs pt-1">
+            <div class="p-3 rounded-xl bg-white/10 border border-white/10">
+              <p class="font-mono-code text-lg font-bold">7</p>
+              <p class="text-white/75 text-[11px]">Campi reali</p>
+            </div>
+            <div class="p-3 rounded-xl bg-white/10 border border-white/10">
+              <p class="font-mono-code text-lg font-bold">4</p>
+              <p class="text-white/75 text-[11px]">Metodi pagamento</p>
+            </div>
+          </div>
+        </div>
+        <div class="relative space-y-1.5 text-[11px] text-white/70 border-t border-white/15 pt-4">
+          <p class="font-semibold text-white/90">Parco campi ufficiale:</p>
+          <p>Tennis 1–2 (Terra Rossa) · Pickleball 1–2 (Cemento Resinato) · Padel 1–2 (Indoor WPT) · Padel 3 (Scoperto WPT)</p>
+        </div>
+      </aside>
+
+      <!-- Auth Form Panel -->
+      <div class="lg:col-span-7 p-6 sm:p-9 bg-white flex flex-col justify-center space-y-5">
+        <div class="space-y-1">
+          <h2 class="font-display text-2xl font-bold text-[#0F2540]">Accesso Riservato</h2>
+          <p class="text-xs text-slate-500">Autenticazione protetta via Supabase Auth per Direzione, Segreteria e Maestri.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#F6F3EC] border border-slate-200/70">
+          <button type="button" id="auth-tab-login" class="py-2.5 rounded-xl text-xs font-extrabold bg-[#0F2540] text-white cursor-pointer transition-colors">Accedi</button>
+          <button type="button" id="auth-tab-signup" class="py-2.5 rounded-xl text-xs font-extrabold text-slate-600 cursor-pointer transition-colors">Primo Accesso</button>
+        </div>
+
+        <div id="auth-alert" class="hidden rounded-xl p-3 text-xs font-semibold"></div>
+
+        <!-- Login Form -->
+        <form id="auth-form-login" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-xs font-bold text-slate-700 mb-1.5">Email</label>
+            <input type="email" id="login-email" required autocomplete="email" placeholder="direzione@circolobusen.it" class="club-input">
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="login-password" class="block text-xs font-bold text-slate-700">Password</label>
+              <button type="button" id="auth-forgot-link" class="text-[11px] font-bold text-[#1F6B7A] hover:underline cursor-pointer">Password dimenticata?</button>
+            </div>
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="club-input">
+          </div>
+          <button type="submit" id="login-submit-btn" class="btn-primary w-full">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span>Entra nel Gestionale</span>
+          </button>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form id="auth-form-signup" class="hidden space-y-3.5">
+          <div>
+            <label for="signup-name" class="block text-xs font-bold text-slate-700 mb-1.5">Nome e Cognome</label>
+            <input type="text" id="signup-name" required autocomplete="name" placeholder="Es. Andrea Rossi" class="club-input">
+          </div>
+          <div>
+            <label for="signup-email" class="block text-xs font-bold text-slate-700 mb-1.5">Email</label>
+            <input type="email" id="signup-email" required autocomplete="email" placeholder="tu@circolobusen.it" class="club-input">
+          </div>
+          <div>
+            <label for="signup-password" class="block text-xs font-bold text-slate-700 mb-1.5">Password (min. 6 caratteri)</label>
+            <input type="password" id="signup-password" required minlength="6" autocomplete="new-password" placeholder="••••••••" class="club-input">
+          </div>
+          <p class="text-[11px] text-slate-500 bg-[#F6F3EC] border border-slate-200/70 rounded-xl p-3">
+            <strong>Primo account Admin:</strong> dopo la registrazione esegui lo snippet SQL di promozione in <span class="font-mono-code font-semibold">supabase_hardening.sql</span> nel SQL Editor di Supabase.
+          </p>
+          <button type="submit" id="signup-submit-btn" class="btn-emerald w-full">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Crea Account</span>
+          </button>
+        </form>
+
+        <!-- Password Reset Form -->
+        <form id="auth-form-reset" class="hidden space-y-4">
+          <p class="text-xs text-slate-600">Inserisci la tua email: riceverai un link sicuro da Supabase per scegliere una nuova password.</p>
+          <div>
+            <label for="reset-email" class="block text-xs font-bold text-slate-700 mb-1.5">Email account</label>
+            <input type="email" id="reset-email" required autocomplete="email" placeholder="tu@circolobusen.it" class="club-input">
+          </div>
+          <button type="submit" id="reset-submit-btn" class="btn-teal w-full">Invia link di recupero</button>
+          <button type="button" id="auth-back-login" class="btn-ghost w-full">Torna al Login</button>
+        </form>
+
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span>I giocatori da link WhatsApp entrano senza login.</span>
+          <button type="button" id="auth-offline-btn" class="font-bold text-[#1F6B7A] hover:underline cursor-pointer">Modalità locale demo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. AUTHENTICATED MANAGEMENT SUITE                                     -->
+  <!-- ===================================================================== -->
+  <div id="view-app" class="hidden min-h-dvh flex flex-col">
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 bg-[#F6F3EC]/92 backdrop-blur-md border-b border-slate-200/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="assets/icon.svg" alt="Circolo Busen" class="w-10 h-10 rounded-xl shadow-sm shrink-0">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-mono-code font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#E2F1F4] text-[#155360]">Suite v2.0</span>
+              <span class="text-[11px] text-slate-500 hidden md:inline">7 Campi · Tennis, Padel, Pickleball</span>
+            </div>
+            <h1 class="font-display text-lg font-bold tracking-tight text-[#0F2540] leading-tight truncate">Circolo Busen</h1>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono-code font-bold bg-white border border-slate-200 text-slate-600">
+            <span class="pulse-dot is-offline"></span>
+            <span>Sync</span>
+          </span>
+          <button type="button" id="btn-account-pill" class="inline-flex items-center gap-1.5 min-h-10 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-[#0F2540] text-xs font-bold cursor-pointer max-w-[170px] sm:max-w-none">
+            <i data-lucide="user-check" class="w-4 h-4 text-[#1F6B7A] shrink-0"></i>
+            <span id="auth-user-label" class="truncate">Account</span>
+          </button>
+          <button type="button" id="btn-header-new-match" data-role-action="match_create" class="btn-teal !min-h-10 !px-3 !text-xs hidden sm:inline-flex">
+            <i data-lucide="radio" class="w-4 h-4"></i>
+            <span>Apri Partita</span>
+          </button>
+          <button type="button" id="btn-header-new-tx" data-role-action="finance_write" class="btn-primary !min-h-10 !px-3 !text-xs hidden sm:inline-flex">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden lg:inline">Movimento</span>
+          </button>
+          <button type="button" id="btn-header-export" title="Esporta Backup JSON" aria-label="Esporta Backup JSON" class="btn-ghost !min-h-10 !px-2.5 hidden sm:inline-flex">
+            <i data-lucide="download" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Bar -->
+      <nav aria-label="Navigazione principale" class="hidden md:flex max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3 items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button type="button" id="nav-dashboard" data-nav="dashboard" class="nav-btn nav-active">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Dashboard</span>
+        </button>
+        <button type="button" id="nav-matchmaking" data-nav="matchmaking" class="nav-btn nav-idle">
+          <i data-lucide="calendar-check-2" class="w-4 h-4"></i><span>Campi & Matchmaking</span>
+        </button>
+        <button type="button" id="nav-schools" data-nav="schools" class="nav-btn nav-idle">
+          <i data-lucide="graduation-cap" class="w-4 h-4"></i><span>Scuole & Maestri</span>
+        </button>
+        <button type="button" id="nav-secretary" data-nav="secretary" class="nav-btn nav-idle">
+          <i data-lucide="wallet" class="w-4 h-4"></i><span>Segreteria & Prima Nota</span>
+        </button>
+        <button type="button" id="nav-websocial" data-nav="websocial" class="nav-btn nav-idle">
+          <i data-lucide="megaphone" class="w-4 h-4"></i><span>Web & Social</span>
+        </button>
+        <button type="button" id="nav-system" data-nav="system" class="nav-btn nav-idle">
+          <i data-lucide="cloud-cog" class="w-4 h-4"></i><span>Sistema & Cloud</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 app-main-padded max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6">
+
+      <!-- ============ 1. DASHBOARD ============ -->
+      <section id="sec-dashboard" class="space-y-6 fade-in">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div class="club-card p-4">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Soci Attivi</p>
+            <p id="kpi-members-active" class="text-2xl sm:text-3xl font-extrabold text-[#0F2540] mt-1 font-mono-code">0</p>
+            <p id="kpi-members-sub" class="text-xs text-slate-500 mt-0.5">0 totali</p>
+          </div>
+          <div class="club-card p-4">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Certificati OK</p>
+            <p id="kpi-cert-ok" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1 font-mono-code">0</p>
+            <p id="kpi-cert-warn" class="text-xs text-amber-700 font-semibold mt-0.5">0 in scadenza</p>
+          </div>
+          <div class="club-card p-4">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Cert. Scaduti</p>
+            <p id="kpi-cert-bad" class="text-2xl sm:text-3xl font-extrabold text-rose-700 mt-1 font-mono-code">0</p>
+            <p class="text-xs text-slate-500 mt-0.5">Da rinnovare</p>
+          </div>
+          <div class="club-card p-4">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Quote Aperte</p>
+            <p id="kpi-pending-fees" class="text-2xl sm:text-3xl font-extrabold text-amber-700 mt-1 font-mono-code">0</p>
+            <p class="text-xs text-slate-500 mt-0.5">Soci + Allievi</p>
+          </div>
+          <div class="club-card p-4 col-span-2 lg:col-span-1">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Saldo Netto</p>
+            <p id="kpi-net-balance" class="text-2xl font-extrabold text-[#0F2540] mt-1 font-mono-code">€0,00</p>
+            <p id="kpi-flow-sub" class="text-[11px] text-slate-500 mt-0.5">E €0 · U €0</p>
+          </div>
+        </div>
+
+        <!-- 4 Official Payment Methods -->
+        <div class="club-card p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div>
+              <h2 class="text-sm font-extrabold text-[#0F2540] uppercase tracking-wider">Incassi per Modalità di Pagamento</h2>
+              <p class="text-xs text-slate-500">4 metodi ufficiali · Confronto Cash vs Elettronico</p>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs font-bold">
+              <span id="macro-cash" class="px-3 py-1 rounded-full bg-amber-100 text-amber-900">Cash: €0 (0%)</span>
+              <span id="macro-elec" class="px-3 py-1 rounded-full bg-[#E2F1F4] text-[#155360]">Elettronico: €0 (0%)</span>
+            </div>
+          </div>
+          <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+            <div id="pay-bar-cash" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+            <div id="pay-bar-elec" class="h-full bg-[#1F6B7A] transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/70">
+              <p class="text-[11px] font-bold text-slate-500">Nexi (Carta)</p>
+              <p id="pay-nexi" class="text-lg font-extrabold text-blue-900 mt-0.5 font-mono-code">€0,00</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/70">
+              <p class="text-[11px] font-bold text-slate-500">SumUp (Carta)</p>
+              <p id="pay-sumup" class="text-lg font-extrabold text-[#1F6B7A] mt-0.5 font-mono-code">€0,00</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/70">
+              <p class="text-[11px] font-bold text-slate-500">Cash</p>
+              <p id="pay-cash" class="text-lg font-extrabold text-amber-700 mt-0.5 font-mono-code">€0,00</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/70">
+              <p class="text-[11px] font-bold text-slate-500">Bonifico</p>
+              <p id="pay-bonifico" class="text-lg font-extrabold text-indigo-800 mt-0.5 font-mono-code">€0,00</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+          <div class="club-card p-5">
+            <h3 class="text-sm font-extrabold text-[#0F2540] mb-3">Entrate per Categoria</h3>
+            <div class="relative h-56"><canvas id="chart-entrate"></canvas></div>
+          </div>
+          <div class="club-card p-5">
+            <h3 class="text-sm font-extrabold text-[#0F2540] mb-3">Uscite per Categoria</h3>
+            <div class="relative h-56"><canvas id="chart-uscite"></canvas></div>
+          </div>
+          <div class="club-card p-5">
+            <h3 class="text-sm font-extrabold text-[#0F2540] mb-3">Incassi per Modalità</h3>
+            <div class="relative h-56"><canvas id="chart-metodi"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Quick Lists -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+          <div class="club-card p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-[#0F2540]">Prossime Partite Aperte</h3>
+              <button type="button" data-nav="matchmaking" class="text-xs font-bold text-[#1F6B7A] hover:underline cursor-pointer">Apri Matchmaking</button>
+            </div>
+            <div id="dash-open-matches" class="space-y-2.5"></div>
+          </div>
+          <div class="club-card p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-[#0F2540]">Alert Certificati Medici</h3>
+              <button type="button" data-nav="secretary" class="text-xs font-bold text-[#1F6B7A] hover:underline cursor-pointer">Gestisci Soci</button>
+            </div>
+            <div id="dash-cert-alerts" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 2. CAMPI & MATCHMAKING ============ -->
+      <section id="sec-matchmaking" class="hidden space-y-5 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button type="button" id="mtab-matches" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0F2540] text-white cursor-pointer whitespace-nowrap shadow-sm">Partite & Link WA</button>
+            <button type="button" id="mtab-courts" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-600 cursor-pointer whitespace-nowrap">Planning 7 Campi</button>
+            <button type="button" id="mtab-americano" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-600 cursor-pointer whitespace-nowrap">Torneo Americano</button>
+            <button type="button" id="mtab-rules" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-600 cursor-pointer whitespace-nowrap">Livelli & Regole</button>
+          </div>
+          <button type="button" id="btn-new-match" data-role-action="match_create" class="btn-emerald shrink-0">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Nuova Partita Aperta</span>
+          </button>
+        </div>
+
+        <!-- Sub-tab: Matches -->
+        <div id="msec-matches" class="space-y-4">
+          <div class="club-card p-3.5 flex flex-wrap items-center gap-2">
+            <select id="m-filter-sport" class="club-input !w-auto !min-h-10 !text-xs font-semibold">
+              <option value="">Tutti gli sport</option>
+              <option value="Padel">Padel</option>
+              <option value="Tennis">Tennis</option>
+              <option value="Pickleball">Pickleball</option>
+            </select>
+            <select id="m-filter-cover" class="club-input !w-auto !min-h-10 !text-xs font-semibold">
+              <option value="">Indoor & Scoperto</option>
+              <option value="Indoor">Indoor</option>
+              <option value="Scoperto">Scoperto</option>
+            </select>
+            <select id="m-filter-status" class="club-input !w-auto !min-h-10 !text-xs font-semibold">
+              <option value="">Tutti gli stati</option>
+              <option value="OPEN">Aperte</option>
+              <option value="CLOSED">Chiuse (4/4)</option>
+            </select>
+          </div>
+          <div id="matches-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Sub-tab: 7 Courts Schedule -->
+        <div id="msec-courts" class="hidden space-y-4">
+          <div class="club-card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <label for="schedule-date" class="text-xs font-extrabold text-[#0F2540]">Data Planning:</label>
+              <input type="date" id="schedule-date" class="club-input !w-auto !min-h-10 !text-xs font-semibold">
+            </div>
+            <button type="button" id="btn-block-court" data-role-action="court_block" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">Blocca / Manutenzione</button>
+          </div>
+          <div id="courts-schedule-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- Sub-tab: Americano Tournament (7-Round Berger) -->
+        <div id="msec-americano" class="hidden space-y-4">
+          <div class="club-card p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-[#0F2540]">Torneo Americano · 8 Giocatori (7 Turni Completi)</h3>
+                <p class="text-xs text-slate-500">Ogni giocatore gioca in coppia una volta con ciascuno degli altri 7.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="btn-am-demo" class="btn-ghost">Carica 8 Demo</button>
+                <button type="button" id="btn-am-gen" class="btn-primary">Genera Turni</button>
+                <button type="button" id="btn-am-copy" class="btn-emerald">Copia Classifica WA</button>
+              </div>
+            </div>
+            <div id="tourney-inputs" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 pt-2">
+              <div id="tourney-rounds" class="lg:col-span-2 space-y-3"></div>
+              <div class="bg-[#F6F3EC]/80 rounded-2xl p-4 border border-slate-200/80 h-fit">
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-[#0F2540] mb-3">Classifica Live</h4>
+                <div id="tourney-standings" class="space-y-2 text-xs"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-tab: Rules -->
+        <div id="msec-rules" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="club-card p-5 space-y-3">
+            <h3 class="text-sm font-extrabold text-[#0F2540]">Rating Interno Circolo (1.0 – 5.0)</h3>
+            <div class="space-y-2 text-xs">
+              <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>1.0 – 2.0 (Base):</strong> Primo approccio, controllo palla base e regole.</div>
+              <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>2.5 – 3.0 (Bronzo):</strong> Scambi costanti, prime bandeja/volée.</div>
+              <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>3.5 – 4.0 (Argento):</strong> Ritmo, difesa sui vetri, tattica di coppia.</div>
+              <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>4.5 – 5.0 (Oro):</strong> Livello agonistico/avanzato, intensità elevata.</div>
+            </div>
+          </div>
+          <div class="club-card p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold text-[#0F2540]">Regolamento Gruppi WhatsApp</h3>
+              <button type="button" id="btn-copy-wa-rules" class="btn-teal !min-h-8 !px-3 !py-1 !text-xs">Copia</button>
+            </div>
+            <textarea id="wa-rules-text" rows="8" class="club-input text-xs leading-relaxed"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 3. SCUOLE & MAESTRI ============ -->
+      <section id="sec-schools" class="hidden space-y-5 fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="student-search" placeholder="Cerca allievo o tutore..." class="club-input !w-auto !min-h-10 !text-xs">
+            <select id="student-sport-filter" class="club-input !w-auto !min-h-10 !text-xs font-semibold">
+              <option value="">Tutti gli sport</option>
+              <option value="Tennis">Tennis</option>
+              <option value="Padel">Padel</option>
+              <option value="Pickleball">Pickleball</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap gap-2" data-role-action="school_write">
+            <button type="button" id="btn-new-student" class="btn-primary !min-h-10 !text-xs">+ Allievo</button>
+            <button type="button" id="btn-new-course" class="btn-teal !min-h-10 !text-xs">+ Corso</button>
+            <button type="button" id="btn-new-makeup" class="px-3.5 py-2 min-h-10 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">+ Recupero Pioggia</button>
+          </div>
+        </div>
+
+        <div class="club-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100">
+            <h2 id="students-table-caption" class="text-xs font-extrabold uppercase tracking-wider text-[#0F2540]">Elenco Allievi Scuole</h2>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="students-table-caption" class="table-wrapper">
+            <table class="club-table responsive-stack-table">
+              <thead>
+                <tr>
+                  <th>Allievo</th>
+                  <th>Sport & Corso</th>
+                  <th>Tutore</th>
+                  <th>Certificato</th>
+                  <th>Presenze</th>
+                  <th>Retta</th>
+                  <th class="text-right">Azioni</th>
+                </tr>
+              </thead>
+              <tbody id="students-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="club-card overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100">
+            <h2 id="school-grid-caption" class="text-xs font-extrabold uppercase tracking-wider text-[#0F2540]">Griglia Settimanale Corsi & Maestri (7 Campi)</h2>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="school-grid-caption" class="table-wrapper">
+            <table class="club-table min-w-[780px]">
+              <thead>
+                <tr class="!bg-[#0F2540]">
+                  <th class="!bg-[#0F2540] !text-white">Campo</th>
+                  <th class="!bg-[#0F2540] !text-white">Lun</th>
+                  <th class="!bg-[#0F2540] !text-white">Mar</th>
+                  <th class="!bg-[#0F2540] !text-white">Mer</th>
+                  <th class="!bg-[#0F2540] !text-white">Gio</th>
+                  <th class="!bg-[#0F2540] !text-white">Ven</th>
+                  <th class="!bg-[#0F2540] !text-white">Sab</th>
+                </tr>
+              </thead>
+              <tbody id="school-grid-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="makeups-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- ============ 4. SEGRETERIA & PRIMA NOTA ============ -->
+      <section id="sec-secretary" class="hidden space-y-5 fade-in">
+        <!-- Members -->
+        <div class="club-card overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-100 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="members-table-caption" class="text-sm font-extrabold text-[#0F2540]">Anagrafica Soci & Certificati Medici</h2>
+              <button type="button" id="btn-new-member" data-role-action="member_write" class="btn-primary !min-h-9 !text-xs">+ Nuovo Socio</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <input type="text" id="member-search" placeholder="Cerca socio o telefono..." class="club-input !w-auto !min-h-10 !text-xs">
+              <select id="member-sport-filter" class="club-input !w-auto !min-h-10 !text-xs font-semibold">
+                <option value="">Tutti gli sport</option>
+                <option value="Padel">Padel</option>
+                <option value="Tennis">Tennis</option>
+                <option value="Pickleball">Pickleball</option>
+                <option value="Multi-sport">Multi-sport</option>
+              </select>
+              <select id="member-cert-filter" class="club-input !w-auto !min-h-10 !text-xs font-semibold">
+                <option value="">Tutti i certificati</option>
+                <option value="OK">Validi</option>
+                <option value="WARN">In scadenza</option>
+                <option value="BAD">Scaduti / Assenti</option>
+              </select>
+            </div>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="members-table-caption" class="table-wrapper">
+            <table class="club-table responsive-stack-table">
+              <thead>
+                <tr>
+                  <th>Socio</th>
+                  <th>Sport & Liv.</th>
+                  <th>Certificato</th>
+                  <th>Quota</th>
+                  <th class="text-right">Azioni</th>
+                </tr>
+              </thead>
+              <tbody id="members-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Prima Nota -->
+        <div class="club-card overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-100 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <h2 id="pn-table-caption" class="text-sm font-extrabold text-[#0F2540]">Prima Nota & Cassa</h2>
+                <div id="pn-totals-bar" class="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-1"></div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <select id="pn-type-filter" class="club-input !w-auto !min-h-9 !text-xs font-semibold">
+                  <option value="">Entrate & Uscite</option>
+                  <option value="Entrata">Entrata</option>
+                  <option value="Uscita">Uscita</option>
+                </select>
+                <select id="pn-method-filter" class="club-input !w-auto !min-h-9 !text-xs font-semibold">
+                  <option value="">Tutti i 4 Metodi</option>
+                  <option value="Nexi (Carta)">Nexi (Carta)</option>
+                  <option value="SumUp (Carta)">SumUp (Carta)</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Bonifico">Bonifico</option>
+                </select>
+                <button type="button" id="btn-export-csv" class="btn-teal !min-h-9 !text-xs">Export CSV</button>
+                <button type="button" id="btn-new-tx" data-role-action="finance_write" class="btn-primary !min-h-9 !text-xs">+ Movimento</button>
+              </div>
+            </div>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="pn-table-caption" class="table-wrapper">
+            <table class="club-table responsive-stack-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Categoria</th>
+                  <th>Descrizione</th>
+                  <th>Modalità</th>
+                  <th class="text-right">Importo</th>
+                  <th class="text-right">Azioni</th>
+                </tr>
+              </thead>
+              <tbody id="pn-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SOP Checklist -->
+        <div class="club-card p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-[#0F2540]">Checklist Giornaliera Segreteria (SOP)</h3>
+              <p id="sop-progress-text" class="text-xs text-slate-500">0/5 completate</p>
+            </div>
+            <button type="button" id="btn-reset-sop" class="btn-ghost !min-h-9 !text-xs">Reset Giorno</button>
+          </div>
+          <div id="sop-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ============ 5. WEB & SOCIAL HUB ============ -->
+      <section id="sec-websocial" class="hidden space-y-5 fade-in">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="club-card p-5 space-y-4">
+            <h2 class="text-sm font-extrabold text-[#0F2540]">Testi Pronti Sito & WhatsApp Broadcast</h2>
+            <div class="p-4 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/70 text-xs space-y-2.5">
+              <p class="font-extrabold text-[#1F6B7A]">Hero Circolo Busen (7 Campi)</p>
+              <p class="text-slate-700 leading-relaxed">2 Tennis Terra Rossa scoperti, 2 Pickleball scoperti, 2 Padel indoor e 1 Padel scoperto. Prenota il campo o unisciti alle partite aperte del tuo livello con un clic su WhatsApp!</p>
+              <button type="button" data-action="copy-text" data-msg="Copy sito copiato!" data-copy="2 Tennis Terra Rossa scoperti, 2 Pickleball scoperti, 2 Padel indoor e 1 Padel scoperto. Prenota il campo o unisciti alle partite aperte del tuo livello con un clic su WhatsApp!" class="btn-primary !min-h-8 !px-3 !py-1 !text-[11px]">Copia testo</button>
+            </div>
+            <div class="p-4 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/70 text-xs space-y-2.5">
+              <p class="font-extrabold text-[#C25934]">Promo Torneo Americano Weekend</p>
+              <p class="text-slate-700 leading-relaxed">🎾 Sabato Americano Padel Indoor al Circolo Busen! 8 giocatori, 7 turni tutti contro tutti, classifica live e aperitivo finale. Posti limitati, rispondi qui per riservare il posto!</p>
+              <button type="button" data-action="copy-text" data-msg="Promo torneo copiata!" data-copy="🎾 Sabato Americano Padel Indoor al Circolo Busen! 8 giocatori, 7 turni tutti contro tutti, classifica live e aperitivo finale. Posti limitati, rispondi qui per riservare il posto!" class="btn-emerald !min-h-8 !px-3 !py-1 !text-[11px]">Copia promo</button>
+            </div>
+          </div>
+
+          <div class="club-card p-5 space-y-3">
+            <h2 class="text-sm font-extrabold text-[#0F2540]">Piano Editoriale Settimanale</h2>
+            <ul class="space-y-2.5 text-xs text-slate-700">
+              <li class="p-3.5 rounded-xl bg-[#F6F3EC]/70 border border-slate-200/60"><strong class="text-[#0F2540]">Lunedì:</strong> Lancio partite aperte Padel Indoor (Campi 1–2) & Tennis Terra Rossa (Campi 1–2).</li>
+              <li class="p-3.5 rounded-xl bg-[#F6F3EC]/70 border border-slate-200/60"><strong class="text-[#0F2540]">Mercoledì:</strong> Focus Scuola Junior & prove gratuite Pickleball (Campi 1–2).</li>
+              <li class="p-3.5 rounded-xl bg-[#F6F3EC]/70 border border-slate-200/60"><strong class="text-[#0F2540]">Venerdì:</strong> Apertura iscrizioni Torneo Americano del weekend + condivisione link diretto.</li>
+              <li class="p-3.5 rounded-xl bg-[#F6F3EC]/70 border border-slate-200/60"><strong class="text-[#0F2540]">Domenica:</strong> Podio e classifica live copiata in 1 clic sui gruppi WhatsApp.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 6. SISTEMA & CLOUD ============ -->
+      <section id="sec-system" class="hidden space-y-5 fade-in">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="club-card p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-extrabold text-[#0F2540]">DataAdapter & Connessione Supabase</h2>
+                <p class="text-xs text-slate-500">Solo chiave <span class="font-mono-code">sb_publishable_...</span> ammessa nel frontend.</p>
+              </div>
+              <span id="cloud-mode-pill" class="px-2.5 py-1 rounded-full text-[11px] font-mono-code font-bold bg-[#E2F1F4] text-[#155360]">supabase</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label for="cfg-provider" class="block font-bold text-slate-600 mb-1">Provider</label>
+                <select id="cfg-provider" class="club-input !text-xs font-semibold">
+                  <option value="supabase">supabase (Cloud + RPC + Realtime)</option>
+                  <option value="local">local (localStorage offline)</option>
+                </select>
+              </div>
+              <div>
+                <label for="cfg-club-id" class="block font-bold text-slate-600 mb-1">Club ID</label>
+                <input type="text" id="cfg-club-id" class="club-input font-mono-code !text-xs">
+              </div>
+              <div class="sm:col-span-2">
+                <label for="cfg-sb-url" class="block font-bold text-slate-600 mb-1">Supabase Project URL</label>
+                <input type="url" id="cfg-sb-url" class="club-input font-mono-code !text-xs">
+              </div>
+              <div class="sm:col-span-2">
+                <label for="cfg-sb-key" class="block font-bold text-slate-600 mb-1">Supabase Publishable Key</label>
+                <input type="password" id="cfg-sb-key" class="club-input font-mono-code !text-xs">
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-semibold text-[#0F2540] cursor-pointer">
+              <input type="checkbox" id="cfg-realtime" class="w-4 h-4 accent-[#1F6B7A]">
+              <span>Abilita Realtime subscription su <span class="font-mono-code">matches</span> e <span class="font-mono-code">court_bookings</span></span>
+            </label>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="btn-save-cloud" class="btn-primary !min-h-9 !text-xs">Salva Config</button>
+              <button type="button" id="btn-test-cloud" class="btn-teal !min-h-9 !text-xs">Test Connessione</button>
+              <button type="button" id="btn-sync-cloud" class="btn-ghost !min-h-9 !text-xs">Sincronizza Ora</button>
+            </div>
+            <p id="cloud-test-result" class="text-[11px] font-mono-code text-slate-500">Stato: pronto.</p>
+          </div>
+
+          <div class="club-card p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-extrabold text-[#0F2540]">Sessione Autenticata & RBAC</h2>
+                <p class="text-xs text-slate-500">Ruoli verificati via <span class="font-mono-code">public.profiles</span></p>
+              </div>
+              <button type="button" id="btn-logout-system" class="btn-ghost !min-h-9 !text-xs text-rose-700 border-rose-200 hover:bg-rose-50">Esci</button>
+            </div>
+            <div id="rbac-summary" class="p-4 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/70 text-xs space-y-1"></div>
+            <div class="grid grid-cols-2 gap-2 text-[11px]">
+              <div class="p-2.5 rounded-xl bg-white border border-slate-200/70"><strong>admin:</strong> tutto + cloud/audit</div>
+              <div class="p-2.5 rounded-xl bg-white border border-slate-200/70"><strong>staff:</strong> soci, cassa, campi, match</div>
+              <div class="p-2.5 rounded-xl bg-white border border-slate-200/70"><strong>coach:</strong> scuole, presenze, match</div>
+              <div class="p-2.5 rounded-xl bg-white border border-slate-200/70"><strong>player:</strong> partite aperte da link</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="club-card p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="audit-table-caption" class="text-sm font-extrabold text-[#0F2540]">Audit Log & Backup</h2>
+            <button type="button" id="btn-clear-audit" class="btn-ghost !min-h-8 !text-xs text-rose-700">Svuota Log</button>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="audit-table-caption" class="table-wrapper max-h-60 border border-slate-200/70 !rounded-xl">
+            <table class="club-table responsive-stack-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Utente</th>
+                  <th>Azione</th>
+                  <th>Dettagli</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="btn-export-json" class="btn-primary !min-h-9 !text-xs">Esporta JSON</button>
+            <label class="btn-teal !min-h-9 !text-xs cursor-pointer">
+              Importa JSON
+              <input type="file" id="input-import-json" accept=".json" class="hidden">
+            </label>
+            <button type="button" id="btn-load-demo" class="btn-ghost !min-h-9 !text-xs">Carica Dati Demo Locali</button>
+          </div>
+          <pre id="schema-inspector" class="p-4 rounded-xl bg-[#09182B] text-[#E2F1F4] font-mono-code text-[11px] overflow-x-auto max-h-52"></pre>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Tab Bar (iOS/Android >= 44px touch targets) -->
+    <nav aria-label="Navigazione mobile" class="md:hidden mobile-tabbar grid grid-cols-5 gap-0.5">
+      <button type="button" id="mnav-dashboard" data-nav="dashboard" class="mobile-tab-btn is-active">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>Home</span>
+      </button>
+      <button type="button" id="mnav-matchmaking" data-nav="matchmaking" class="mobile-tab-btn">
+        <i data-lucide="calendar-check-2" class="w-5 h-5"></i><span>Partite</span>
+      </button>
+      <button type="button" id="mnav-schools" data-nav="schools" class="mobile-tab-btn">
+        <i data-lucide="graduation-cap" class="w-5 h-5"></i><span>Scuole</span>
+      </button>
+      <button type="button" id="mnav-secretary" data-nav="secretary" class="mobile-tab-btn">
+        <i data-lucide="wallet" class="w-5 h-5"></i><span>Cassa</span>
+      </button>
+      <button type="button" id="mnav-system" data-nav="system" class="mobile-tab-btn">
+        <i data-lucide="cloud-cog" class="w-5 h-5"></i><span>Cloud</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- NATIVE <dialog> MODALS (Modern Web Guidance compliant)                -->
+  <!-- ===================================================================== -->
+
+  <!-- Account / Logout -->
+  <dialog id="modal-account" closedby="any" aria-labelledby="modal-account-title" class="club-dialog dialog-sm">
+    <div class="px-6 py-4 bg-[#0F2540] text-white flex items-center justify-between gap-2">
+      <h1 id="modal-account-title" class="text-base font-extrabold">Profilo Utente</h1>
+      <button type="button" data-close-dialog="modal-account" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div class="p-6 space-y-4 text-xs">
+      <div class="space-y-1.5 p-4 rounded-2xl bg-[#F6F3EC] border border-slate-200/70">
+        <p><span class="text-slate-500">Nome:</span> <strong id="acc-name" class="text-[#0F2540]">—</strong></p>
+        <p><span class="text-slate-500">Email:</span> <strong id="acc-email" class="text-[#0F2540]">—</strong></p>
+        <p><span class="text-slate-500">Ruolo:</span> <strong id="acc-role" class="text-[#1F6B7A]">—</strong></p>
+        <p><span class="text-slate-500">Club:</span> <strong id="acc-club" class="font-mono-code">—</strong></p>
+      </div>
+      <div class="flex gap-2 justify-end">
+        <button type="button" data-close-dialog="modal-account" class="btn-ghost">Chiudi</button>
+        <button type="button" id="btn-logout" class="px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer">Disconnetti</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Create Match -->
+  <dialog id="modal-create-match" closedby="any" aria-labelledby="modal-cm-title" class="club-dialog">
+    <div class="px-6 py-4 bg-[#0F2540] text-white flex items-center justify-between gap-2">
+      <h1 id="modal-cm-title" class="text-base font-extrabold">Nuova Partita Aperta</h1>
+      <button type="button" data-close-dialog="modal-create-match" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="form-create-match" class="p-6 space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label for="cm-sport" class="block font-bold text-slate-600 mb-1">Sport</label>
+          <select id="cm-sport" class="club-input">
+            <option value="Padel">Padel</option>
+            <option value="Tennis">Tennis</option>
+            <option value="Pickleball">Pickleball</option>
+          </select>
+        </div>
+        <div>
+          <label for="cm-court" class="block font-bold text-slate-600 mb-1">Campo (7 ufficiali)</label>
+          <select id="cm-court" class="club-input"></select>
+        </div>
+        <div>
+          <label for="cm-date" class="block font-bold text-slate-600 mb-1">Data</label>
+          <input type="date" id="cm-date" required class="club-input">
+        </div>
+        <div>
+          <label for="cm-time" class="block font-bold text-slate-600 mb-1">Ora</label>
+          <input type="time" id="cm-time" required value="19:30" class="club-input">
+        </div>
+        <div>
+          <label for="cm-level" class="block font-bold text-slate-600 mb-1">Livello</label>
+          <select id="cm-level" class="club-input">
+            <option value="1.5-2.5">1.5–2.5 (Base)</option>
+            <option value="2.5-3.5" selected>2.5–3.5 (Bronzo/Arg.)</option>
+            <option value="3.5-4.5">3.5–4.5 (Avanzato)</option>
+            <option value="Open">Open</option>
+          </select>
+        </div>
+        <div>
+          <label for="cm-fee" class="block font-bold text-slate-600 mb-1">Quota (€ / testa)</label>
+          <input type="number" id="cm-fee" required min="0" step="0.5" value="14" class="club-input">
+        </div>
+        <div>
+          <label for="cm-payment" class="block font-bold text-slate-600 mb-1">Pagamento</label>
+          <select id="cm-payment" class="club-input">
+            <option value="Nexi (Carta)">Nexi (Carta)</option>
+            <option value="SumUp (Carta)">SumUp (Carta)</option>
+            <option value="Cash">Cash</option>
+            <option value="Bonifico">Bonifico</option>
+          </select>
+        </div>
+        <div>
+          <label for="cm-host" class="block font-bold text-slate-600 mb-1">1° Giocatore (opzionale)</label>
+          <input type="text" id="cm-host" placeholder="Es. Marco Bellini" class="club-input">
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-dialog="modal-create-match" class="btn-ghost">Annulla</button>
+        <button type="submit" class="btn-emerald">Crea & Copia Link WA</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Join Match Preview (Admin/Staff view) -->
+  <dialog id="modal-join-match" closedby="any" aria-labelledby="join-title" class="club-dialog">
+    <div class="px-6 py-4 bg-[#1F6B7A] text-white flex items-center justify-between gap-2">
+      <div>
+        <h1 id="join-title" class="text-base font-extrabold">Vista Giocatore</h1>
+        <p id="join-subtitle" class="text-xs text-white/80"></p>
+      </div>
+      <button type="button" data-close-dialog="modal-join-match" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div id="join-body" class="p-6 space-y-4"></div>
+  </dialog>
+
+  <!-- Cash-In Selector (4 exact payment methods) -->
+  <dialog id="modal-cashin" closedby="any" aria-labelledby="modal-cashin-title" class="club-dialog dialog-sm">
+    <div class="px-6 py-4 bg-[#C25934] text-white flex items-center justify-between gap-2">
+      <h1 id="modal-cashin-title" class="text-base font-extrabold">Incassa in Prima Nota</h1>
+      <button type="button" data-close-dialog="modal-cashin" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="form-cashin" class="p-6 space-y-4 text-xs">
+      <p id="cashin-summary" class="p-3.5 rounded-xl bg-[#FBECE6] text-[#8E391B] font-bold"></p>
+      <div>
+        <label for="cashin-method" class="block font-bold text-slate-600 mb-1">Modalità di pagamento</label>
+        <select id="cashin-method" class="club-input">
+          <option value="Nexi (Carta)">Nexi (Carta)</option>
+          <option value="SumUp (Carta)">SumUp (Carta)</option>
+          <option value="Cash">Cash</option>
+          <option value="Bonifico">Bonifico</option>
+        </select>
+      </div>
+      <div>
+        <label for="cashin-amount" class="block font-bold text-slate-600 mb-1">Importo totale (€)</label>
+        <input type="number" id="cashin-amount" required min="0.5" step="0.5" class="club-input font-mono-code font-bold">
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-dialog="modal-cashin" class="btn-ghost">Annulla</button>
+        <button type="submit" class="btn-emerald">Registra Incasso</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Block Court -->
+  <dialog id="modal-block-court" closedby="any" aria-labelledby="modal-blk-title" class="club-dialog dialog-sm">
+    <div class="px-6 py-4 bg-amber-600 text-white flex items-center justify-between gap-2">
+      <h1 id="modal-blk-title" class="text-base font-extrabold">Blocca Campo / Manutenzione</h1>
+      <button type="button" data-close-dialog="modal-block-court" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="form-block-court" class="p-6 space-y-3 text-xs">
+      <select id="blk-court" class="club-input"></select>
+      <div class="grid grid-cols-2 gap-3">
+        <input type="date" id="blk-date" required class="club-input">
+        <input type="text" id="blk-slot" required value="14:00-16:00" placeholder="Fascia oraria" class="club-input">
+      </div>
+      <input type="text" id="blk-reason" required value="Manutenzione campo" placeholder="Motivo" class="club-input">
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-dialog="modal-block-court" class="btn-ghost">Annulla</button>
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">Conferma Blocco</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Member -->
+  <dialog id="modal-member" closedby="any" aria-labelledby="member-modal-title" class="club-dialog">
+    <div class="px-6 py-4 bg-[#0F2540] text-white flex items-center justify-between gap-2">
+      <h1 id="member-modal-title" class="text-base font-extrabold">Nuovo Socio</h1>
+      <button type="button" data-close-dialog="modal-member" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="form-member" class="p-6 space-y-3 text-xs">
+      <input type="hidden" id="mb-id">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input type="text" id="mb-name" required placeholder="Nome e Cognome *" class="club-input">
+        <input type="tel" id="mb-phone" placeholder="Telefono WhatsApp" class="club-input">
+        <select id="mb-sport" class="club-input">
+          <option value="Padel">Padel</option>
+          <option value="Tennis">Tennis</option>
+          <option value="Pickleball">Pickleball</option>
+          <option value="Multi-sport">Multi-sport</option>
+        </select>
+        <input type="text" id="mb-level" placeholder="Livello (es. 3.0)" class="club-input">
+        <div>
+          <label for="mb-cert" class="block font-bold text-slate-500 mb-1">Scadenza certificato</label>
+          <input type="date" id="mb-cert" class="club-input">
+        </div>
+        <div>
+          <label for="mb-fee" class="block font-bold text-slate-500 mb-1">Stato quota</label>
+          <select id="mb-fee" class="club-input">
+            <option value="Pagata">Pagata</option>
+            <option value="Da Pagare">Da Pagare</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-dialog="modal-member" class="btn-ghost">Annulla</button>
+        <button type="submit" class="btn-primary">Salva Socio</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Transaction (Prima Nota) -->
+  <dialog id="modal-tx" closedby="any" aria-labelledby="modal-tx-title" class="club-dialog">
+    <div class="px-6 py-4 bg-[#0F2540] text-white flex items-center justify-between gap-2">
+      <h1 id="modal-tx-title" class="text-base font-extrabold">Nuovo Movimento Prima Nota</h1>
+      <button type="button" data-close-dialog="modal-tx" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="form-tx" class="p-6 space-y-3 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input type="date" id="tx-date" required class="club-input">
+        <select id="tx-type" class="club-input">
+          <option value="Entrata">Entrata</option>
+          <option value="Uscita">Uscita</option>
+        </select>
+        <input type="text" id="tx-cat" required value="Affitto Campi Padel" placeholder="Categoria" class="club-input">
+        <select id="tx-sport" class="club-input">
+          <option value="Padel">Padel</option>
+          <option value="Tennis">Tennis</option>
+          <option value="Pickleball">Pickleball</option>
+          <option value="Generale / Circolo">Generale / Circolo</option>
+        </select>
+        <select id="tx-method" class="club-input">
+          <option value="Nexi (Carta)">Nexi (Carta)</option>
+          <option value="SumUp (Carta)">SumUp (Carta)</option>
+          <option value="Cash">Cash</option>
+          <option value="Bonifico">Bonifico</option>
+        </select>
+        <input type="number" id="tx-amount" required min="0.5" step="0.5" placeholder="Importo €" class="club-input font-mono-code font-bold">
+      </div>
+      <input type="text" id="tx-desc" required placeholder="Descrizione movimento" class="club-input">
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-dialog="modal-tx" class="btn-ghost">Annulla</button>
+        <button type="submit" class="btn-emerald">Registra Movimento</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Student -->
+  <dialog id="modal-student" closedby="any" aria-labelledby="student-modal-title" class="club-dialog">
+    <div class="px-6 py-4 bg-[#1F6B7A] text-white flex items-center justify-between gap-2">
+      <h1 id="student-modal-title" class="text-base font-extrabold">Nuovo Allievo</h1>
+      <button type="button" data-close-dialog="modal-student" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="form-student" class="p-6 space-y-3 text-xs">
+      <input type="hidden" id="st-id">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input type="text" id="st-name" required placeholder="Nome e Cognome *" class="club-input">
+        <input type="tel" id="st-phone" placeholder="Telefono" class="club-input">
+        <select id="st-sport" class="club-input">
+          <option value="Padel">Padel</option>
+          <option value="Tennis">Tennis</option>
+          <option value="Pickleball">Pickleball</option>
+        </select>
+        <select id="st-course" class="club-input"></select>
+        <input type="text" id="st-parent" placeholder="Nome tutore (se minore)" class="club-input">
+        <input type="tel" id="st-parent-phone" placeholder="Tel. tutore" class="club-input">
+        <div>
+          <label for="st-cert" class="block font-bold text-slate-500 mb-1">Scadenza certificato</label>
+          <input type="date" id="st-cert" class="club-input">
+        </div>
+        <div>
+          <label for="st-fee" class="block font-bold text-slate-500 mb-1">Retta (€)</label>
+          <input type="number" id="st-fee" value="95" min="0" step="0.5" class="club-input font-mono-code">
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-dialog="modal-student" class="btn-ghost">Annulla</button>
+        <button type="submit" class="btn-teal">Salva Allievo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Course -->
+  <dialog id="modal-course" closedby="any" aria-labelledby="modal-course-title" class="club-dialog">
+    <div class="px-6 py-4 bg-[#0F2540] text-white flex items-center justify-between gap-2">
+      <h1 id="modal-course-title" class="text-base font-extrabold">Nuovo Corso Scuola</h1>
+      <button type="button" data-close-dialog="modal-course" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="form-course" class="p-6 space-y-3 text-xs">
+      <input type="text" id="c-name" required placeholder="Nome Corso (es. SAT Tennis Junior)" class="club-input">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <select id="c-sport" class="club-input">
+          <option value="Padel">Padel</option>
+          <option value="Tennis">Tennis</option>
+          <option value="Pickleball">Pickleball</option>
+        </select>
+        <select id="c-court" class="club-input"></select>
+        <input type="text" id="c-coach" required placeholder="Maestro" class="club-input">
+        <select id="c-day" class="club-input">
+          <option>Lun</option><option>Mar</option><option>Mer</option><option>Gio</option><option>Ven</option><option>Sab</option>
+        </select>
+        <input type="text" id="c-time" required value="17:00-18:30" placeholder="Orario" class="club-input">
+        <input type="number" id="c-cap" required value="4" min="2" placeholder="Capienza" class="club-input">
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-dialog="modal-course" class="btn-ghost">Annulla</button>
+        <button type="submit" class="btn-primary">Crea Corso</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Rain Makeup -->
+  <dialog id="modal-makeup" closedby="any" aria-labelledby="modal-mk-title" class="club-dialog dialog-sm">
+    <div class="px-6 py-4 bg-amber-600 text-white flex items-center justify-between gap-2">
+      <h1 id="modal-mk-title" class="text-base font-extrabold">Recupero Pioggia</h1>
+      <button type="button" data-close-dialog="modal-makeup" aria-label="Chiudi" class="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <form id="form-makeup" class="p-6 space-y-3 text-xs">
+      <select id="mk-student" class="club-input"></select>
+      <div class="grid grid-cols-2 gap-3">
+        <select id="mk-reason" class="club-input">
+          <option value="Pioggia">Pioggia</option>
+          <option value="Assenza Allievo">Assenza Allievo</option>
+          <option value="Maestro">Maestro</option>
+        </select>
+        <select id="mk-court" class="club-input"></select>
+        <input type="date" id="mk-date" required class="club-input">
+        <input type="text" id="mk-time" required value="16:00-17:00" class="club-input">
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close-dialog="modal-makeup" class="btn-ghost">Annulla</button>
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer">Programma</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast Container -->
+  <div id="toast-box" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- App Modules -->
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/supabase-adapter.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
