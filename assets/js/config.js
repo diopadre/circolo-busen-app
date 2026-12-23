@@ -41,7 +41,7 @@
     admin: {
       label: 'Admin · Direzione',
       shortLabel: 'Admin',
-      sections: ['dashboard', 'matchmaking', 'schools', 'secretary', 'websocial', 'system'],
+      sections: ['dashboard', 'giornaliera', 'matchmaking', 'schools', 'secretary', 'websocial', 'system'],
       match_create: true,
       match_delete: true,
       finance_write: true,
@@ -53,7 +53,7 @@
     staff: {
       label: 'Staff · Segreteria',
       shortLabel: 'Staff',
-      sections: ['dashboard', 'matchmaking', 'schools', 'secretary', 'websocial'],
+      sections: ['dashboard', 'giornaliera', 'matchmaking', 'schools', 'secretary', 'websocial'],
       match_create: true,
       match_delete: true,
       finance_write: true,
@@ -313,6 +313,84 @@
     };
   }
 
+  // Giornaliera module sections (100% compatible with giornaliera-busen JSON schema)
+  const GIORNALIERA_PAYMENT_KEYS = [
+    { key: 'cash', label: 'Cash' },
+    { key: 'sumup', label: 'SumUp' },
+    { key: 'nexi', label: 'Nexi' },
+    { key: 'altro', label: 'Bonifico' }
+  ];
+
+  const GIORNALIERA_SECTIONS = [
+    {
+      key: 'padel',
+      title: 'Padel',
+      short: 'Padel',
+      badge: 'sport-padel',
+      fields: [
+        { key: 'campo', label: 'Campo', list: 'gn-courts-padel' },
+        { key: 'orario', label: 'Orario', placeholder: '19:00-20:30' },
+        { key: 'cliente', label: 'Cliente' },
+        { key: 'scontrino', label: 'Scontrino' }
+      ]
+    },
+    {
+      key: 'tennis',
+      title: 'Tennis',
+      short: 'Tennis',
+      badge: 'sport-tennis',
+      fields: [
+        { key: 'campo', label: 'Campo', list: 'gn-courts-tennis' },
+        { key: 'orario', label: 'Orario', placeholder: '18:00-19:00' },
+        { key: 'cliente', label: 'Cliente' },
+        { key: 'scontrino', label: 'Scontrino' }
+      ]
+    },
+    {
+      key: 'pickle',
+      title: 'Pickleball',
+      short: 'Pickle',
+      badge: 'sport-pickleball',
+      fields: [
+        { key: 'campo', label: 'Campo', list: 'gn-courts-pickle' },
+        { key: 'orario', label: 'Orario', placeholder: '18:30-19:30' },
+        { key: 'cliente', label: 'Cliente' },
+        { key: 'scontrino', label: 'Scontrino' }
+      ]
+    },
+    {
+      key: 'lezioni',
+      title: 'Lezioni, corsi, tessere, gift card, palle, grip, nolo',
+      short: 'Lezioni & Extra',
+      badge: 'pay-bonifico',
+      fields: [
+        { key: 'desc', label: 'Descrizione' },
+        { key: 'cliente', label: 'Cliente' },
+        { key: 'ricevuta', label: 'N. ricevuta' }
+      ]
+    },
+    {
+      key: 'bar',
+      title: 'Cassa Bar',
+      short: 'Bar',
+      badge: 'pay-cash',
+      fields: [
+        { key: 'desc', label: 'Note' },
+        { key: 'scontrini', label: 'N. scontrini' }
+      ]
+    },
+    {
+      key: 'uscite',
+      title: 'Uscite: acquisti e pagamenti',
+      short: 'Uscite',
+      badge: 'bg-rose-100 text-rose-800',
+      isExpense: true,
+      fields: [
+        { key: 'desc', label: 'Descrizione' }
+      ]
+    }
+  ];
+
   window.ClubConfig = {
     STORAGE_KEY_SUITE,
     DEFAULT_CLUB_ID,
@@ -323,6 +401,8 @@
     COURTS_CATALOG,
     DEFAULT_WA_RULES,
     ROLE_PERMISSIONS,
+    GIORNALIERA_PAYMENT_KEYS,
+    GIORNALIERA_SECTIONS,
     isSecretKey,
     escapeHtml,
     safeSetHTML,

@@ -864,6 +864,63 @@
     return currentRealtimeStatus;
   }
 
+  // ==================== GIORNALIERA (public.giornate) ====================
+  async function fetchGiornata(cloudConfig, isoDate) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: false, reason: 'local', data: null };
+    try {
+      const { data, error } = await client
+        .from('giornate')
+        .select('date, data, updated_at')
+        .eq('date', isoDate)
+        .maybeSingle();
+      if (error) return { ok: false, error: error.message, data: null };
+      return { ok: true, data: data || null };
+    } catch (e) {
+      return { ok: false, error: e.message, data: null };
+    }
+  }
+
+  async function saveGiornata(cloudConfig, isoDate, dataObj) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: true, local: true };
+    try {
+      const { error } = await client
+        .from('giornate')
+        .upsert(
+          {
+            date: isoDate,
+            data: dataObj || {},
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'date' }
+        );
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
+
+  async function listGiornate(cloudConfig) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: false, reason: 'local', data: [] };
+    try {
+      const { data, error } = await client
+        .from('giornate')
+        .select('date, updated_at')
+        .order('date', { ascending: false })
+        .limit(90);
+      if (error) return { ok: false, error: error.message, data: [] };
+      return { ok: true, data: data || [] };
+    } catch (e) {
+      return { ok: false, error: e.message, data: [] };
+    }
+  }
+
   window.DataAdapter = {
     getConfig,
     isSupabaseMode,
@@ -899,6 +956,9 @@
     fetchTransactions,
     upsertTransaction,
     deleteTransaction,
+    fetchGiornata,
+    saveGiornata,
+    listGiornate,
     pullAll,
     subscribeRealtime,
     teardownRealtime,

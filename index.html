@@ -243,6 +243,9 @@
         <button type="button" id="nav-dashboard" data-nav="dashboard" class="nav-btn nav-active">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Dashboard</span>
         </button>
+        <button type="button" id="nav-giornaliera" data-nav="giornaliera" class="nav-btn nav-idle">
+          <i data-lucide="notebook-pen" class="w-4 h-4"></i><span>Giornaliera</span>
+        </button>
         <button type="button" id="nav-matchmaking" data-nav="matchmaking" class="nav-btn nav-idle">
           <i data-lucide="calendar-check-2" class="w-4 h-4"></i><span>Campi & Matchmaking</span>
         </button>
@@ -361,6 +364,119 @@
               <button type="button" data-nav="secretary" class="text-xs font-bold text-[#1F6B7A] hover:underline cursor-pointer">Gestisci Soci</button>
             </div>
             <div id="dash-cert-alerts" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 1B. GIORNALIERA (REGISTRO INCASSI CIRCOLO) ============ -->
+      <section id="sec-giornaliera" class="hidden space-y-5 fade-in">
+        <!-- Print Header -->
+        <div class="print-only pb-3 mb-3 border-b border-slate-300">
+          <h2 class="font-display text-2xl font-bold text-[#0F2540]">Giornaliera · Circolo Busen</h2>
+          <p class="text-xs text-slate-600">Registro incassi del <strong id="gn-print-date"></strong></p>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="club-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 no-print">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-[#F6F3EC] border border-slate-200/70">
+              <button type="button" id="gn-prev-day" aria-label="Giorno precedente" class="btn-ghost !min-h-8 !px-2.5 !py-1 !border-0">‹</button>
+              <input type="date" id="gn-date" class="club-input !w-auto !min-h-8 !py-1 !px-2 !text-xs !border-0 !bg-transparent font-bold">
+              <button type="button" id="gn-next-day" aria-label="Giorno successivo" class="btn-ghost !min-h-8 !px-2.5 !py-1 !border-0">›</button>
+            </div>
+            <button type="button" id="gn-today" class="btn-ghost !min-h-9 !text-xs">Oggi</button>
+            <select id="gn-history" aria-label="Storico giornate" class="club-input !w-auto !min-h-9 !py-1 !text-xs font-semibold"></select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="gn-save-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold border bg-slate-100 text-slate-700 border-slate-200">Pronto</span>
+            <button type="button" id="gn-export-csv" class="btn-teal !min-h-9 !text-xs">Export CSV</button>
+            <button type="button" id="gn-print" class="btn-primary !min-h-9 !text-xs">PDF / Stampa</button>
+          </div>
+        </div>
+
+        <!-- Datalists for quick court selection (7 exact club courts) -->
+        <datalist id="gn-courts-padel">
+          <option value="Campo Padel 1"></option>
+          <option value="Campo Padel 2"></option>
+          <option value="Campo Padel 3"></option>
+        </datalist>
+        <datalist id="gn-courts-tennis">
+          <option value="Campo Tennis 1"></option>
+          <option value="Campo Tennis 2"></option>
+        </datalist>
+        <datalist id="gn-courts-pickle">
+          <option value="Campo Pickleball 1"></option>
+          <option value="Campo Pickleball 2"></option>
+        </datalist>
+
+        <!-- 6 Live Daily KPIs -->
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div class="club-card p-3.5">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Totale Incassi</p>
+            <p id="gn-kpi-tot" class="text-lg font-extrabold text-emerald-700 mt-0.5 font-mono-code">€0,00</p>
+          </div>
+          <div class="club-card p-3.5">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Cash</p>
+            <p id="gn-kpi-cash" class="text-lg font-extrabold text-amber-700 mt-0.5 font-mono-code">€0,00</p>
+          </div>
+          <div class="club-card p-3.5">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">SumUp</p>
+            <p id="gn-kpi-sumup" class="text-lg font-extrabold text-[#1F6B7A] mt-0.5 font-mono-code">€0,00</p>
+          </div>
+          <div class="club-card p-3.5">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Nexi</p>
+            <p id="gn-kpi-nexi" class="text-lg font-extrabold text-blue-900 mt-0.5 font-mono-code">€0,00</p>
+          </div>
+          <div class="club-card p-3.5">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Bonifico</p>
+            <p id="gn-kpi-altro" class="text-lg font-extrabold text-indigo-800 mt-0.5 font-mono-code">€0,00</p>
+          </div>
+          <div class="club-card p-3.5">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Totale Uscite</p>
+            <p id="gn-kpi-usc" class="text-lg font-extrabold text-rose-700 mt-0.5 font-mono-code">€0,00</p>
+          </div>
+        </div>
+
+        <!-- 6 Collapsible Sections (Padel, Tennis, Pickleball, Lezioni, Bar, Uscite) -->
+        <div id="gn-sections" class="space-y-3.5"></div>
+
+        <!-- Cash Count & Daily Notes -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 club-card p-5 space-y-4">
+            <h3 class="text-sm font-extrabold text-[#0F2540]">Conteggio Cassa Giornaliera</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-[#F6F3EC] border border-slate-200/70">
+                <p class="text-[10px] font-extrabold uppercase text-slate-500">Contanti Giornata</p>
+                <p id="gn-cassa-cont" class="text-base font-extrabold text-[#0F2540] mt-1 font-mono-code">€0,00</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Cash incassi − Cash uscite</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[#F6F3EC] border border-slate-200/70">
+                <p class="text-[10px] font-extrabold uppercase text-slate-500">Totale in Cassa</p>
+                <p id="gn-cassa-totale" class="text-base font-extrabold text-[#1F6B7A] mt-1 font-mono-code">€0,00</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Contanti + Trovata</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                <p class="text-[10px] font-extrabold uppercase text-emerald-800">Lasciata in Cassa</p>
+                <p id="gn-cassa-lasciato" class="text-base font-extrabold text-emerald-800 mt-1 font-mono-code">€0,00</p>
+                <p class="text-[10px] text-emerald-700 mt-0.5">Totale − Portata via</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label for="gn-cassa-trovata" class="block font-bold text-slate-600 mb-1">Cassa trovata all'apertura (€)</label>
+                <input type="text" inputmode="decimal" id="gn-cassa-trovata" placeholder="0,00" class="club-input font-mono-code font-bold text-right">
+              </div>
+              <div>
+                <label for="gn-cassa-portato" class="block font-bold text-slate-600 mb-1">Importo portato via / versato (€)</label>
+                <input type="text" inputmode="decimal" id="gn-cassa-portato" placeholder="0,00" class="club-input font-mono-code font-bold text-right">
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 club-card p-5 space-y-2.5 flex flex-col">
+            <label for="gn-note" class="text-sm font-extrabold text-[#0F2540]">Note della Giornata</label>
+            <textarea id="gn-note" rows="5" placeholder="Es. chiusure anticipate, pioggia, consegne bar, differenze cassa..." class="club-input flex-1 text-xs leading-relaxed"></textarea>
           </div>
         </div>
       </section>
@@ -748,21 +864,24 @@
     </main>
 
     <!-- Mobile Bottom Tab Bar (iOS/Android >= 44px touch targets) -->
-    <nav aria-label="Navigazione mobile" class="md:hidden mobile-tabbar grid grid-cols-5 gap-0.5">
+    <nav aria-label="Navigazione mobile" class="md:hidden mobile-tabbar grid grid-cols-6 gap-0.5">
       <button type="button" id="mnav-dashboard" data-nav="dashboard" class="mobile-tab-btn is-active">
-        <i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>Home</span>
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Home</span>
+      </button>
+      <button type="button" id="mnav-giornaliera" data-nav="giornaliera" class="mobile-tab-btn">
+        <i data-lucide="notebook-pen" class="w-4 h-4"></i><span>Giorn.</span>
       </button>
       <button type="button" id="mnav-matchmaking" data-nav="matchmaking" class="mobile-tab-btn">
-        <i data-lucide="calendar-check-2" class="w-5 h-5"></i><span>Partite</span>
+        <i data-lucide="calendar-check-2" class="w-4 h-4"></i><span>Partite</span>
       </button>
       <button type="button" id="mnav-schools" data-nav="schools" class="mobile-tab-btn">
-        <i data-lucide="graduation-cap" class="w-5 h-5"></i><span>Scuole</span>
+        <i data-lucide="graduation-cap" class="w-4 h-4"></i><span>Scuole</span>
       </button>
       <button type="button" id="mnav-secretary" data-nav="secretary" class="mobile-tab-btn">
-        <i data-lucide="wallet" class="w-5 h-5"></i><span>Cassa</span>
+        <i data-lucide="wallet" class="w-4 h-4"></i><span>Cassa</span>
       </button>
       <button type="button" id="mnav-system" data-nav="system" class="mobile-tab-btn">
-        <i data-lucide="cloud-cog" class="w-5 h-5"></i><span>Cloud</span>
+        <i data-lucide="cloud-cog" class="w-4 h-4"></i><span>Cloud</span>
       </button>
     </nav>
   </div>
@@ -1081,6 +1200,7 @@
   <!-- App Modules -->
   <script src="assets/js/config.js"></script>
   <script src="assets/js/supabase-adapter.js"></script>
+  <script src="assets/js/giornaliera.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>

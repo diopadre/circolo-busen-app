@@ -814,7 +814,7 @@
     state.activeSection = target;
     saveState();
 
-    ['dashboard', 'matchmaking', 'schools', 'secretary', 'websocial', 'system'].forEach((k) => {
+    ['dashboard', 'giornaliera', 'matchmaking', 'schools', 'secretary', 'websocial', 'system'].forEach((k) => {
       $(`sec-${k}`)?.classList.toggle('hidden', k !== target);
       const navBtn = $(`nav-${k}`);
       if (navBtn) {
@@ -825,6 +825,9 @@
         mBtn.classList.toggle('is-active', k === target);
       }
     });
+    if (target === 'giornaliera') {
+      window.GiornalieraModule?.onShow(state.cloudConfig);
+    }
     renderAll();
   }
 

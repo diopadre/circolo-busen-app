@@ -314,6 +314,19 @@ CREATE POLICY "tx_staff_update" ON public.transactions FOR UPDATE TO authenticat
 CREATE POLICY "tx_staff_delete" ON public.transactions FOR DELETE TO authenticated
   USING (public.current_user_role(club_id) IN ('admin', 'staff'));
 
+-- giornate (Modulo Giornaliera — 100% compatibile con giornaliera-busen): SOLO admin/staff autenticati
+CREATE TABLE IF NOT EXISTS public.giornate (
+  date date PRIMARY KEY,
+  data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz DEFAULT now()
+);
+ALTER TABLE public.giornate ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "solo utenti loggati" ON public.giornate;
+DROP POLICY IF EXISTS "giornate_staff_all" ON public.giornate;
+CREATE POLICY "giornate_staff_all" ON public.giornate FOR ALL TO authenticated
+  USING (public.current_user_role('circolo-busen') IN ('admin', 'staff'))
+  WITH CHECK (public.current_user_role('circolo-busen') IN ('admin', 'staff'));
+
 -- ============================================================================
 -- 7. PROMUOVI IL TUO ACCOUNT ADMIN (sostituisci la tua email e lancia da SQL Editor!)
 -- ============================================================================
