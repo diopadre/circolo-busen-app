@@ -49,6 +49,7 @@ CREATE TRIGGER on_auth_user_created
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_auth_user();
 
 -- 3. RPC ATOMICO join_match_atomic (FOR UPDATE, anti-duplicato, lock 4/4, waitlist 5°+)
+DROP FUNCTION IF EXISTS public.join_match_atomic(text, text, text, text, text);
 CREATE OR REPLACE FUNCTION public.join_match_atomic(
   p_club_id text,
   p_match_id text,
