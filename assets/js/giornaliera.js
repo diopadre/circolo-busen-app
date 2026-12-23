@@ -17,6 +17,11 @@
   let initialized = false;
   let openState = {};
   let knownDays = [];
+  let mpBookings = [];
+  let mpFilter = 'all';
+  let mpLoading = false;
+  let mpError = '';
+  let mpFetchedAt = '';
 
   function emptyDay() {
     return {
@@ -27,7 +32,8 @@
       bar: [],
       uscite: [],
       cassa: { trovata: '', portato: '' },
-      note: ''
+      note: '',
+      mpPrepaid: {}
     };
   }
 
@@ -44,6 +50,7 @@
       portato: raw.cassa?.portato ?? ''
     };
     base.note = raw.note ?? '';
+    base.mpPrepaid = raw.mpPrepaid && typeof raw.mpPrepaid === 'object' ? { ...raw.mpPrepaid } : {};
     return base;
   }
 
@@ -210,6 +217,142 @@
     setSaveBadge(sourceText, sourceTone);
     render();
     renderHistorySelect();
+    loadMatchpoint(false);
+  }
+
+  // ==================== MATCHPOINT INTEGRATION ====================
+  function normStr(v) {
+    return String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function bookingKey(b) {
+    if (b?.id) return String(b.id);
+    return `${b?.section || ''}|${normStr(b?.campo)}|${normStr(b?.orario)}|${normStr(b?.cliente)}`;
+  }
+
+  function findBookingRow(b) {
+    const rows = Array.isArray(dayData[b.section]) ? dayData[b.section] : [];
+    for (let i = 0; i < rows.length; i += 1) {
+      const r = rows[i] || {};
+      if (r.mpId && String(r.mpId) === String(b.id)) {
+        return { index: i, paidTotal: rowTotal(r) };
+      }
+      if (b.section !== 'lezioni') {
+        const sameCampo = normStr(r.campo) === normStr(b.campo);
+        const sameOrario = normStr(r.orario) === normStr(b.orario);
+        const sameCliente = Boolean(normStr(b.cliente)) && normStr(r.cliente) === normStr(b.cliente);
+        if (sameCampo && sameOrario && sameCliente) {
+          return { index: i, paidTotal: rowTotal(r) };
+        }
+      }
+    }
+    return null;
+  }
+
+  function bookingToRow(b) {
+    if (b.section === 'lezioni') {
+      const label = b.coachName ? `Lezione (${b.coachName})` : (b.description || 'Lezione');
+      return {
+        desc: [label, b.campo, b.orario].filter(Boolean).join(' · '),
+        cliente: b.cliente,
+        ricevuta: '',
+        mpId: b.id
+      };
+    }
+    return {
+      campo: b.campo,
+      orario: b.orario,
+      cliente: b.cliente,
+      scontrino: '',
+      mpId: b.id
+    };
+  }
+
+  async function loadMatchpoint(refresh) {
+    mpLoading = true;
+    mpError = '';
+    renderMatchpointPanel();
+    const res = await DA.fetchMatchpointBookings(activeCloudConfig, activeDate, refresh);
+    mpLoading = false;
+    if (!res.ok) {
+      mpBookings = [];
+      mpError = res.error || 'MatchPoint non disponibile.';
+      mpFetchedAt = '';
+    } else {
+      mpBookings = res.bookings || [];
+      mpFetchedAt = res.fetchedAt || '';
+    }
+    renderMatchpointPanel();
+  }
+
+  function renderMatchpointPanel() {
+    const listEl = document.getElementById('gn-mp-list');
+    const countEl = document.getElementById('gn-mp-count');
+    const metaEl = document.getElementById('gn-mp-meta');
+    if (!listEl) return;
+
+    const filtered = mpBookings.filter((b) => mpFilter === 'all' || b.section === mpFilter);
+    if (countEl) countEl.textContent = String(mpBookings.length);
+    if (metaEl) {
+      if (mpLoading) metaEl.textContent = 'Aggiornamento...';
+      else if (mpFetchedAt) {
+        try {
+          metaEl.textContent = `Agg. ${new Date(mpFetchedAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
+        } catch (_) {
+          metaEl.textContent = 'Live';
+        }
+      } else metaEl.textContent = '—';
+    }
+
+    document.querySelectorAll('[data-mp-filter]').forEach((btn) => {
+      const active = btn.dataset.mpFilter === mpFilter;
+      btn.className = active
+        ? 'px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#0F2540] text-white cursor-pointer whitespace-nowrap'
+        : 'px-3 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 cursor-pointer whitespace-nowrap';
+    });
+
+    if (mpLoading) {
+      listEl.innerHTML = `<p class="text-xs text-slate-500 py-4 text-center">Lettura prenotazioni da MatchPoint in corso...</p>`;
+      return;
+    }
+    if (mpError) {
+      listEl.innerHTML = `
+        <div class="rounded-xl p-3.5 bg-[#F6F3EC] border border-slate-200/80 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+          <span>${esc(mpError)}</span>
+          <span class="font-mono-code text-[10px] text-slate-500">Edge Function: matchpoint-bookings</span>
+        </div>`;
+      return;
+    }
+    if (!filtered.length) {
+      listEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">Nessuna prenotazione MatchPoint per questa data${mpFilter !== 'all' ? ' / filtro' : ''}.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((b) => {
+      const existing = findBookingRow(b);
+      const isPrepaid = Boolean(dayData.mpPrepaid?.[bookingKey(b)]);
+      const secMeta = SECTIONS.find((s) => s.key === b.section) || SECTIONS[0];
+      const badgeCls = secMeta.badge;
+      return `
+        <div class="p-3 rounded-xl border ${existing ? 'bg-emerald-50/60 border-emerald-200' : isPrepaid ? 'bg-slate-50 border-slate-200' : 'bg-white border-slate-200/80'} flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCls}">${esc(secMeta.short)}</span>
+              <strong class="text-[#0F2540]">${esc(b.orario || '—')}</strong>
+              <span class="text-slate-600">· ${esc(b.campo)}</span>
+              ${b.allPaidMp ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Pagata MP</span>` : ''}
+              ${b.totalAmount > 0 ? `<span class="font-mono-code font-bold text-[#0F2540]">${esc(C.formatCurrency(b.totalAmount))}</span>` : ''}
+            </div>
+            <p class="text-slate-600 truncate">${esc(b.cliente)}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            ${existing
+              ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[11px]">✓ Inserita${existing.paidTotal > 0 ? ` (${esc(C.formatCurrency(existing.paidTotal))})` : ''}</span>`
+              : `<button type="button" data-mp-import="${esc(b.id)}" class="btn-primary !min-h-8 !px-3 !py-1 !text-[11px]">+ Porta in ${esc(secMeta.short)}</button>`}
+            <button type="button" data-mp-prepaid="${esc(b.id)}" class="btn-ghost !min-h-8 !px-2.5 !py-1 !text-[11px]">${isPrepaid ? 'Rimuovi prepag.' : 'Prepagata'}</button>
+          </div>
+        </div>`;
+    }).join('');
   }
 
   function renderKpis() {
@@ -302,6 +445,7 @@
     renderSections();
     renderCassaInputs();
     renderKpis();
+    renderMatchpointPanel();
   }
 
   function exportCsv() {
@@ -347,6 +491,43 @@
     });
     document.getElementById('gn-export-csv')?.addEventListener('click', exportCsv);
     document.getElementById('gn-print')?.addEventListener('click', () => window.print());
+
+    // MatchPoint panel events
+    document.getElementById('gn-mp-refresh')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      loadMatchpoint(true);
+    });
+    document.getElementById('gn-mp-filters')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-mp-filter]');
+      if (!btn) return;
+      mpFilter = btn.dataset.mpFilter || 'all';
+      renderMatchpointPanel();
+    });
+    document.getElementById('gn-mp-list')?.addEventListener('click', (e) => {
+      const impBtn = e.target.closest('[data-mp-import]');
+      if (impBtn) {
+        const b = mpBookings.find((x) => String(x.id) === String(impBtn.dataset.mpImport));
+        if (!b || findBookingRow(b)) return;
+        if (!Array.isArray(dayData[b.section])) dayData[b.section] = [];
+        dayData[b.section].push(bookingToRow(b));
+        openState[b.section] = true;
+        render();
+        scheduleSave();
+        return;
+      }
+      const ppBtn = e.target.closest('[data-mp-prepaid]');
+      if (ppBtn) {
+        const b = mpBookings.find((x) => String(x.id) === String(ppBtn.dataset.mpPrepaid));
+        if (!b) return;
+        const key = bookingKey(b);
+        if (!dayData.mpPrepaid || typeof dayData.mpPrepaid !== 'object') dayData.mpPrepaid = {};
+        if (dayData.mpPrepaid[key]) delete dayData.mpPrepaid[key];
+        else dayData.mpPrepaid[key] = true;
+        renderMatchpointPanel();
+        scheduleSave();
+      }
+    });
 
     // Cassa & note inputs
     document.getElementById('gn-cassa-trovata')?.addEventListener('input', (e) => {

@@ -36,6 +36,17 @@ Web App gestionale multisportiva (**Tennis, Padel, Pickleball**) collegata a **S
 2. Apri **Supabase Dashboard → SQL Editor**, incolla ed esegui `supabase_hardening.sql` sostituendo `TUA_EMAIL_QUI@ESEMPIO.IT` nel blocco finale per promuovere il tuo account ad `admin`.
 3. Torna sull'app ed entra con Email e Password!
 
+## Attivazione MatchPoint Live (Supabase Edge Function)
+Il pannello **Prenotazioni MatchPoint** nella scheda **Giornaliera** legge le prenotazioni del giorno tramite la Edge Function `supabase/functions/matchpoint-bookings/index.ts` (così il token API non finisce mai nel browser):
+
+```bash
+supabase login
+supabase link --project-ref vwyzmaahenncymkyodec
+supabase secrets set MATCHPOINT_API_TOKEN="IL_TUO_TOKEN_MATCHPOINT"
+supabase secrets set MATCHPOINT_API_HOST="busentennispadel-it.matchpoint.com.es"
+supabase functions deploy matchpoint-bookings
+```
+
 ## Link Breve Partita WhatsApp
 - **Online (Supabase):** `https://<DOMINIO>/?club=circolo-busen&match=<MATCH_ID>`
   - Apre direttamente la **Vista Giocatore** (senza login, senza menu segreteria o dati dei soci).

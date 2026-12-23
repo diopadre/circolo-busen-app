@@ -921,6 +921,47 @@
     }
   }
 
+  // ==================== MATCHPOINT (Supabase Edge Function) ====================
+  async function fetchMatchpointBookings(cloudConfig, isoDate, refresh) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) {
+      return {
+        ok: false,
+        reason: 'local',
+        error: 'Collega Supabase per leggere le prenotazioni da MatchPoint.',
+        bookings: []
+      };
+    }
+    try {
+      const { data, error } = await client.functions.invoke('matchpoint-bookings', {
+        body: { date: isoDate, refresh: Boolean(refresh) }
+      });
+      if (error) {
+        const msg = String(error.message || '');
+        if (/not found|404|failed to send/i.test(msg)) {
+          return {
+            ok: false,
+            error: 'Edge Function "matchpoint-bookings" non ancora deployata su Supabase.',
+            bookings: []
+          };
+        }
+        return { ok: false, error: msg || 'Errore chiamata MatchPoint.', bookings: [] };
+      }
+      if (!data || data.ok === false) {
+        return { ok: false, error: data?.error || 'Risposta MatchPoint non valida.', bookings: [] };
+      }
+      return {
+        ok: true,
+        bookings: Array.isArray(data.bookings) ? data.bookings : [],
+        fetchedAt: data.fetchedAt || '',
+        cached: Boolean(data.cached)
+      };
+    } catch (e) {
+      return { ok: false, error: e.message || 'Errore di rete MatchPoint.', bookings: [] };
+    }
+  }
+
   window.DataAdapter = {
     getConfig,
     isSupabaseMode,
@@ -959,6 +1000,7 @@
     fetchGiornata,
     saveGiornata,
     listGiornate,
+    fetchMatchpointBookings,
     pullAll,
     subscribeRealtime,
     teardownRealtime,
