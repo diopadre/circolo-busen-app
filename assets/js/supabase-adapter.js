@@ -650,6 +650,20 @@
     return { ok: true };
   }
 
+  async function upsertMembersBatch(cloudConfig, members) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: true, local: true, count: (members || []).length };
+    const list = Array.isArray(members) ? members : [];
+    const CHUNK = 100;
+    for (let i = 0; i < list.length; i += CHUNK) {
+      const slice = list.slice(i, i + CHUNK).map((m) => mapMemberToDb(m, cfg.clubId));
+      const { error } = await client.from('members').upsert(slice, { onConflict: 'id' });
+      if (error) return { ok: false, error: error.message, inserted: i };
+    }
+    return { ok: true, count: list.length };
+  }
+
   async function deleteMember(cloudConfig, id) {
     const cfg = getConfig(cloudConfig);
     const client = getClient(cfg);
@@ -1062,6 +1076,7 @@
     deleteCourtBookingBySource,
     fetchMembers,
     upsertMember,
+    upsertMembersBatch,
     deleteMember,
     fetchCourses,
     upsertCourse,

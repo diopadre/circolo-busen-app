@@ -2163,6 +2163,156 @@
     showToast('Socio eliminato.');
   }
 
+  function normalizeImportedDate(val) {
+    if (!val) return '';
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+      const y = val.getFullYear();
+      const m = String(val.getMonth() + 1).padStart(2, '0');
+      const d = String(val.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    const str = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+    const itMatch = str.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (itMatch) {
+      return `${itMatch[3]}-${itMatch[2].padStart(2, '0')}-${itMatch[1].padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  function parseCsvFallback(text) {
+    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim().length > 0);
+    if (lines.length < 2) return [];
+    const sep = lines[0].includes(';') ? ';' : ',';
+    const splitLine = (line) => line.split(sep).map((c) => c.trim().replace(/^"|"$/g, '').replace(/""/g, '"'));
+    const headers = splitLine(lines[0]);
+    return lines.slice(1).map((line) => {
+      const vals = splitLine(line);
+      const obj = {};
+      headers.forEach((h, i) => { obj[h] = vals[i] ?? ''; });
+      return obj;
+    });
+  }
+
+  function pickImportedField(row, patterns) {
+    const keys = Object.keys(row || {});
+    for (const pat of patterns) {
+      const found = keys.find((k) => pat.test(k.trim().toLowerCase()));
+      if (found && String(row[found] ?? '').trim() !== '') return row[found];
+    }
+    return '';
+  }
+
+  async function handleImportMembersFile(ev) {
+    const file = ev.target?.files?.[0];
+    if (!file) return;
+    ev.target.value = '';
+
+    try {
+      let rawRows = [];
+      const isCsv = /\.csv$/i.test(file.name);
+      if (typeof window.XLSX !== 'undefined') {
+        const buf = await file.arrayBuffer();
+        const wb = window.XLSX.read(buf, { type: 'array', cellDates: true });
+        const firstSheet = wb.SheetNames[0];
+        if (firstSheet) {
+          rawRows = window.XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '' });
+        }
+      } else if (isCsv) {
+        const txt = await file.text();
+        rawRows = parseCsvFallback(txt);
+      } else {
+        showToast('Libreria Excel non disponibile. Prova con un file .csv.', 'error');
+        return;
+      }
+
+      if (!rawRows.length) {
+        showToast('Il file sembra vuoto o senza righe valide.', 'warn');
+        return;
+      }
+
+      const existingPhones = new Set();
+      const existingNames = new Set();
+      state.members.forEach((m) => {
+        const digits = String(m.phone || '').replace(/\D/g, '');
+        if (digits.length >= 7) existingPhones.add(digits);
+        const nm = String(m.name || '').trim().toLowerCase();
+        if (nm) existingNames.add(nm);
+      });
+
+      const toAdd = [];
+      let skipped = 0;
+      const clubId = getActiveClubId();
+
+      for (const row of rawRows) {
+        const fullNameRaw = String(pickImportedField(row, [/^nome\s*e?\s*cognome$/, /^nominativo$/, /^nome\s*completo$/, /^full\s*name$/, /^cliente$/, /^socio$/, /^name$/]) || '').trim();
+        const firstName = String(pickImportedField(row, [/^nome$/, /^first\s*name$/]) || '').trim();
+        const lastName = String(pickImportedField(row, [/^cognome$/, /^last\s*name$/, /^surname$/]) || '').trim();
+        const name = fullNameRaw || [firstName, lastName].filter(Boolean).join(' ').trim();
+        if (!name) {
+          skipped += 1;
+          continue;
+        }
+
+        const rawPhone = String(pickImportedField(row, [/whatsapp/, /cell/, /^tel/, /phone/, /numero/, /mobile/, /contatto/]) || '').trim();
+        const digits = rawPhone.replace(/\D/g, '');
+        const lowerName = name.toLowerCase();
+
+        if ((digits.length >= 7 && existingPhones.has(digits)) || existingNames.has(lowerName)) {
+          skipped += 1;
+          continue;
+        }
+
+        const rawSport = String(pickImportedField(row, [/sport/, /disciplina/]) || '').toLowerCase();
+        const sport = rawSport.includes('tennis')
+          ? 'Tennis'
+          : rawSport.includes('pickle')
+            ? 'Pickleball'
+            : rawSport.includes('multi')
+              ? 'Multi-sport'
+              : 'Padel';
+        const level = String(pickImportedField(row, [/livell/, /level/, /rating/]) || '').trim();
+        const certExpiry = normalizeImportedDate(pickImportedField(row, [/certif/, /scadenz/, /expiry/]));
+        const rawFee = String(pickImportedField(row, [/quota/, /fee/, /pagamento/]) || '').toLowerCase();
+        const feeStatus = /pagat|ok|paid|si|sì/.test(rawFee) ? 'Pagata' : 'Da Pagare';
+
+        toAdd.push({
+          id: C.generateId('mb'),
+          club_id: clubId,
+          name,
+          phone: rawPhone,
+          sport,
+          level,
+          certExpiry,
+          feeStatus,
+          active: true
+        });
+        if (digits.length >= 7) existingPhones.add(digits);
+        existingNames.add(lowerName);
+      }
+
+      if (!toAdd.length) {
+        showToast(`Nessun nuovo contatto da importare (${skipped} duplicati o righe vuote saltate).`, 'warn');
+        return;
+      }
+
+      showToast(`Importazione di ${toAdd.length} contatti in corso...`);
+      const res = await DA.upsertMembersBatch(state.cloudConfig, toAdd);
+      if (!res.ok) {
+        showToast(`Errore salvataggio rubrica: ${res.error}`, 'error');
+        return;
+      }
+
+      state.members = [...toAdd, ...state.members];
+      recordAudit('MEMBERS_IMPORT', `Importati ${toAdd.length} contatti da ${file.name} (${skipped} saltati)`);
+      saveState();
+      renderAll();
+      showToast(`Rubrica importata! ${toAdd.length} aggiunti, ${skipped} duplicati saltati.`, 'success');
+    } catch (err) {
+      showToast(`Errore lettura file: ${err?.message || 'formato non valido'}`, 'error');
+    }
+  }
+
   function renderTransactions() {
     const tb = $('pn-tbody');
     if (!tb) return;
@@ -2538,6 +2688,7 @@
 
     // Members & Prima Nota
     $('btn-new-member')?.addEventListener('click', () => openMemberModal(null));
+    $('input-import-members')?.addEventListener('change', handleImportMembersFile);
     $('member-search')?.addEventListener('input', renderMembers);
     $('member-sport-filter')?.addEventListener('change', renderMembers);
     $('member-cert-filter')?.addEventListener('change', renderMembers);

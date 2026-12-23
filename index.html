@@ -57,6 +57,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body class="antialiased text-[#0F2540]">
 
@@ -724,7 +725,13 @@
           <div class="p-4 sm:p-5 border-b border-slate-100 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 id="members-table-caption" class="text-sm font-extrabold text-[#0F2540]">Anagrafica Soci & Certificati Medici</h2>
-              <button type="button" id="btn-new-member" data-role-action="member_write" class="btn-primary !min-h-9 !text-xs">+ Nuovo Socio</button>
+              <div class="flex flex-wrap gap-2" data-role-action="member_write">
+                <label class="btn-teal !min-h-9 !text-xs cursor-pointer">
+                  Importa Rubrica (.xlsx/.csv)
+                  <input type="file" id="input-import-members" accept=".xlsx,.xls,.csv" class="hidden">
+                </label>
+                <button type="button" id="btn-new-member" class="btn-primary !min-h-9 !text-xs">+ Nuovo Socio</button>
+              </div>
             </div>
             <div class="flex flex-wrap gap-2">
               <input type="text" id="member-search" placeholder="Cerca socio o telefono..." class="club-input !w-auto !min-h-10 !text-xs">
