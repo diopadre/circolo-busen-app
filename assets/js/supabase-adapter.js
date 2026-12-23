@@ -1057,6 +1057,56 @@
     }
   }
 
+  // ==================== COACH NOTIFICATIONS (Telegram + WhatsApp Business) ====================
+  async function fetchNotificationPrefs(cloudConfig) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: false, data: [] };
+    const { data, error } = await client
+      .from('coach_notification_prefs')
+      .select('id,club_id,coach_name,match_keywords,telegram_chat_id,whatsapp_phone,notify_2h_before,notify_evening_report,active')
+      .eq('club_id', cfg.clubId)
+      .order('id', { ascending: true });
+    if (error) return { ok: false, error: error.message, data: [] };
+    return { ok: true, data: data || [] };
+  }
+
+  async function saveNotificationPref(cloudConfig, pref) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: false, error: 'Supabase non connesso.' };
+    const { error } = await client
+      .from('coach_notification_prefs')
+      .upsert(
+        {
+          id: pref.id,
+          club_id: cfg.clubId,
+          coach_name: pref.coach_name,
+          match_keywords: pref.match_keywords || '',
+          telegram_chat_id: String(pref.telegram_chat_id || '').trim(),
+          whatsapp_phone: String(pref.whatsapp_phone || '').trim(),
+          notify_2h_before: Boolean(pref.notify_2h_before),
+          notify_evening_report: Boolean(pref.notify_evening_report),
+          active: pref.active !== false,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: 'id' }
+      );
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  }
+
+  async function triggerCoachNotifications(cloudConfig, mode) {
+    const cfg = getConfig(cloudConfig);
+    const client = getClient(cfg);
+    if (!client) return { ok: false, error: 'Supabase non connesso.' };
+    const { data, error } = await client.functions.invoke('notify-coaches', {
+      body: { mode, scheduled: false }
+    });
+    if (error) return { ok: false, error: error.message || 'Errore Edge Function notify-coaches.' };
+    return data || { ok: false, error: 'Risposta vuota.' };
+  }
+
   window.DataAdapter = {
     getConfig,
     isSupabaseMode,
@@ -1100,6 +1150,9 @@
     saveGiornata,
     listGiornate,
     fetchMatchpointBookings,
+    fetchNotificationPrefs,
+    saveNotificationPref,
+    triggerCoachNotifications,
     pullAll,
     subscribeRealtime,
     teardownRealtime,

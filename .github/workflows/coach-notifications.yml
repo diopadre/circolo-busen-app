@@ -1,0 +1,43 @@
+name: Coach Notifications (2h Reminder & 22:00 Report)
+
+on:
+  schedule:
+    # Every 15 minutes during daytime (06:00 - 21:59 Rome time) for 2h-before private lesson reminders
+    - cron: '*/15 5-20 * * *'
+    # Fires at 20:00 & 21:00 UTC; Edge Function checks Europe/Rome hour === 22 (exact 22:00 CET/CEST year-round)
+    - cron: '0 20,21 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Notification mode (reminder_2h | evening_report | test)'
+        required: true
+        default: 'evening_report'
+        type: choice
+        options:
+          - reminder_2h
+          - evening_report
+          - test
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Supabase notify-coaches Edge Function
+        env:
+          NOTIFY_CRON_SECRET: ${{ secrets.NOTIFY_CRON_SECRET }}
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          MANUAL_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            BODY="{\"mode\":\"$MANUAL_MODE\",\"scheduled\":false}"
+          elif [ "$SCHEDULE" = "0 20,21 * * *" ]; then
+            BODY='{"mode":"evening_report","scheduled":true}'
+          else
+            BODY='{"mode":"reminder_2h","scheduled":true}'
+          fi
+          curl -sS --fail-with-body -X POST \
+            "https://vwyzmaahenncymkyodec.supabase.co/functions/v1/notify-coaches" \
+            -H "Content-Type: application/json" \
+            -H "x-cron-secret: $NOTIFY_CRON_SECRET" \
+            -d "$BODY"

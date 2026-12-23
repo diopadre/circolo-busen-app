@@ -831,6 +831,9 @@
     if (target === 'giornaliera') {
       window.GiornalieraModule?.onShow(state.cloudConfig);
     }
+    if (target === 'system' && can('system_admin')) {
+      loadNotificationPrefs();
+    }
     renderAll();
   }
 
@@ -2504,6 +2507,86 @@
     }
   }
 
+  // ==================== COACH NOTIFICATIONS UI ====================
+  let notifPrefs = [];
+
+  async function loadNotificationPrefs() {
+    const box = $('notif-prefs-list');
+    if (!box) return;
+    if (!DA.isSupabaseMode(state.cloudConfig)) {
+      box.innerHTML = `<p class="text-slate-500">Disponibile in modalità Supabase.</p>`;
+      return;
+    }
+    const res = await DA.fetchNotificationPrefs(state.cloudConfig);
+    if (!res.ok) {
+      box.innerHTML = `<p class="text-rose-700">${esc(res.error || 'Impossibile caricare le preferenze.')}</p>`;
+      return;
+    }
+    notifPrefs = res.data || [];
+    box.innerHTML = notifPrefs.map((p, idx) => `
+      <div class="p-3.5 rounded-xl bg-white border border-slate-200/80 grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-end" data-notif-row="${idx}">
+        <div class="lg:col-span-3">
+          <p class="text-xs font-extrabold text-[#0F2540]">${esc(p.coach_name)}</p>
+          <p class="text-[10px] text-slate-400 font-mono-code">${p.match_keywords === '*' ? 'Tutte le lezioni' : `Filtro: ${esc(p.match_keywords)}`}</p>
+        </div>
+        <div class="lg:col-span-3">
+          <label class="block text-[10px] font-bold text-slate-500 mb-1">Telegram Chat ID</label>
+          <input type="text" data-np="tg" data-idx="${idx}" value="${esc(p.telegram_chat_id || '')}" placeholder="Es. 123456789" class="club-input !min-h-9 !text-xs font-mono-code">
+        </div>
+        <div class="lg:col-span-3">
+          <label class="block text-[10px] font-bold text-slate-500 mb-1">WhatsApp Business (39...)</label>
+          <input type="text" data-np="wa" data-idx="${idx}" value="${esc(p.whatsapp_phone || '')}" placeholder="Es. 393331234567" class="club-input !min-h-9 !text-xs font-mono-code">
+        </div>
+        <div class="lg:col-span-2 flex items-center gap-3 pb-1.5 text-[11px] font-semibold">
+          <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" data-np="2h" data-idx="${idx}" ${p.notify_2h_before ? 'checked' : ''} class="accent-[#1F6B7A]">2h</label>
+          <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" data-np="eve" data-idx="${idx}" ${p.notify_evening_report ? 'checked' : ''} class="accent-[#157A4B]">22:00</label>
+        </div>
+        <div class="lg:col-span-1 flex justify-end">
+          <button type="button" data-np-save="${idx}" class="btn-primary !min-h-9 !px-3 !py-1 !text-[11px] w-full lg:w-auto">Salva</button>
+        </div>
+      </div>`).join('') || `<p class="text-slate-400">Nessun destinatario configurato.</p>`;
+
+    box.querySelectorAll('[data-np-save]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const idx = Number(btn.dataset.npSave);
+        const orig = notifPrefs[idx];
+        if (!orig) return;
+        const tg = box.querySelector(`[data-np="tg"][data-idx="${idx}"]`)?.value.trim() || '';
+        const wa = box.querySelector(`[data-np="wa"][data-idx="${idx}"]`)?.value.trim() || '';
+        const n2h = Boolean(box.querySelector(`[data-np="2h"][data-idx="${idx}"]`)?.checked);
+        const neve = Boolean(box.querySelector(`[data-np="eve"][data-idx="${idx}"]`)?.checked);
+        const updated = { ...orig, telegram_chat_id: tg, whatsapp_phone: wa, notify_2h_before: n2h, notify_evening_report: neve };
+        btn.disabled = true;
+        const r = await DA.saveNotificationPref(state.cloudConfig, updated);
+        btn.disabled = false;
+        if (!r.ok) {
+          showToast(`Errore salvataggio: ${r.error}`, 'error');
+          return;
+        }
+        notifPrefs[idx] = updated;
+        showToast(`Preferenze salvate per ${orig.coach_name}!`, 'success');
+      });
+    });
+  }
+
+  async function handleTriggerNotifications(mode) {
+    const out = $('notif-status-out');
+    if (out) out.textContent = 'Invio in corso...';
+    const res = await DA.triggerCoachNotifications(state.cloudConfig, mode);
+    if (!res.ok) {
+      if (out) out.textContent = `Errore: ${res.error}`;
+      showToast(res.error || 'Errore invio notifiche', 'error');
+      return;
+    }
+    const list = Array.isArray(res.results) ? res.results : [];
+    const okCount = list.filter((x) => x.ok).length;
+    const summary = list.length
+      ? `${okCount}/${list.length} inviati · ${list.map((x) => `${x.to} (${x.channel}): ${x.ok ? 'OK' : x.error}`).join(' | ')}`
+      : 'Nessun messaggio inviato (inserisci prima Chat ID Telegram o numero WhatsApp e salva).';
+    if (out) out.textContent = summary;
+    showToast(okCount > 0 ? `${okCount} notifica/e inviate!` : 'Nessun destinatario pronto.', okCount > 0 ? 'success' : 'warn');
+  }
+
   function saveCloudConfig() {
     const rawKey = $('cfg-sb-key')?.value.trim() || '';
     if (C.isSecretKey(rawKey)) {
@@ -2728,6 +2811,8 @@
     $('btn-save-cloud')?.addEventListener('click', saveCloudConfig);
     $('btn-test-cloud')?.addEventListener('click', handleTestConnection);
     $('btn-sync-cloud')?.addEventListener('click', () => pullCloudData(false));
+    $('btn-notif-test')?.addEventListener('click', () => handleTriggerNotifications('test'));
+    $('btn-notif-report-now')?.addEventListener('click', () => handleTriggerNotifications('evening_report'));
     $('btn-clear-audit')?.addEventListener('click', () => {
       state.auditLog = [];
       saveState();

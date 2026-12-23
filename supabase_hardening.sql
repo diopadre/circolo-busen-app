@@ -369,6 +369,42 @@ CREATE POLICY "packages_team_update" ON public.school_packages FOR UPDATE TO aut
 CREATE POLICY "packages_team_delete" ON public.school_packages FOR DELETE TO authenticated
   USING (public.current_user_role(club_id) IN ('admin', 'staff', 'coach'));
 
+-- coach_notification_prefs & sent_notifications (Notifiche Telegram + WhatsApp Business)
+CREATE TABLE IF NOT EXISTS public.coach_notification_prefs (
+  id text PRIMARY KEY,
+  club_id text NOT NULL DEFAULT 'circolo-busen',
+  coach_name text NOT NULL,
+  match_keywords text NOT NULL DEFAULT '',
+  telegram_chat_id text DEFAULT '',
+  whatsapp_phone text DEFAULT '',
+  notify_2h_before boolean NOT NULL DEFAULT true,
+  notify_evening_report boolean NOT NULL DEFAULT true,
+  active boolean NOT NULL DEFAULT true,
+  updated_at timestamptz DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS public.sent_notifications (
+  dedupe_key text PRIMARY KEY,
+  club_id text NOT NULL DEFAULT 'circolo-busen',
+  channel text NOT NULL,
+  recipient text NOT NULL,
+  sent_at timestamptz DEFAULT now()
+);
+ALTER TABLE public.coach_notification_prefs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sent_notifications ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "notif_prefs_admin_all" ON public.coach_notification_prefs;
+CREATE POLICY "notif_prefs_admin_all" ON public.coach_notification_prefs FOR ALL TO authenticated
+  USING (public.current_user_role(club_id) = 'admin')
+  WITH CHECK (public.current_user_role(club_id) = 'admin');
+DROP POLICY IF EXISTS "sent_notif_admin_select" ON public.sent_notifications;
+CREATE POLICY "sent_notif_admin_select" ON public.sent_notifications FOR SELECT TO authenticated
+  USING (public.current_user_role(club_id) = 'admin');
+INSERT INTO public.coach_notification_prefs (id, club_id, coach_name, match_keywords, telegram_chat_id, whatsapp_phone, notify_2h_before, notify_evening_report, active)
+VALUES
+  ('coach_andrea_del_pace', 'circolo-busen', 'Andrea Del Pace', 'del pace,andrea del pace', '', '', true, true, true),
+  ('coach_andrea_sodano', 'circolo-busen', 'Andrea Sodano', 'sodano,andrea sodano', '', '', true, true, true),
+  ('admin_direzione', 'circolo-busen', 'Direzione (Tutti)', '*', '', '', false, true, true)
+ON CONFLICT (id) DO NOTHING;
+
 -- ============================================================================
 -- 7. PROMUOVI IL TUO ACCOUNT ADMIN (sostituisci la tua email e lancia da SQL Editor!)
 -- ============================================================================
