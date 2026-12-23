@@ -146,6 +146,9 @@
       club_id: row.club_id || C.DEFAULT_CLUB_ID,
       name: row.name || '',
       phone: row.phone || '',
+      email: row.email || '',
+      age: row.age || '',
+      gender: row.gender || '',
       sport: row.sport || 'Padel',
       level: row.level || '',
       certExpiry: row.cert_expiry || '',
@@ -160,6 +163,9 @@
       club_id: m.club_id || clubId || C.DEFAULT_CLUB_ID,
       name: m.name,
       phone: m.phone || '',
+      email: m.email || '',
+      age: String(m.age ?? '').trim(),
+      gender: String(m.gender ?? '').trim(),
       sport: m.sport || 'Padel',
       level: m.level || '',
       cert_expiry: m.certExpiry || null,
@@ -632,7 +638,7 @@
     if (!client) return { ok: false, data: [] };
     const { data, error } = await client
       .from('members')
-      .select('id,club_id,name,phone,sport,level,cert_expiry,fee_status,active,created_at')
+      .select('id,club_id,name,phone,email,age,gender,sport,level,cert_expiry,fee_status,active,created_at')
       .eq('club_id', cfg.clubId)
       .order('name', { ascending: true });
     if (error) return { ok: false, error: error.message, data: [] };

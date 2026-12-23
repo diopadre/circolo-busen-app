@@ -2078,15 +2078,21 @@
     const sf = $('member-sport-filter')?.value || '';
     const cf = $('member-cert-filter')?.value || '';
     const rows = state.members.filter(
-      (m) => (!sf || m.sport === sf) && (!cf || C.certStatus(m.certExpiry).code === cf) && (!q || `${m.name} ${m.phone}`.toLowerCase().includes(q))
+      (m) => (!sf || m.sport === sf) && (!cf || C.certStatus(m.certExpiry).code === cf) && (!q || `${m.name} ${m.phone} ${m.email || ''}`.toLowerCase().includes(q))
     );
 
     tb.innerHTML = rows.length
       ? rows.map((m) => {
           const cs = C.certStatus(m.certExpiry);
+          const meta = [m.age ? `${m.age} anni` : '', m.gender || ''].filter(Boolean).join(' · ');
           return `
             <tr>
-              <th>${esc(m.name)}${m.phone ? `<span class="block text-[11px] font-normal text-slate-400">${esc(m.phone)}</span>` : ''}</th>
+              <th>
+                ${esc(m.name)}
+                ${meta ? `<span class="ml-1.5 text-[10px] font-semibold text-slate-500">(${esc(meta)})</span>` : ''}
+                ${m.phone ? `<span class="block text-[11px] font-normal text-slate-400">${esc(m.phone)}</span>` : ''}
+                ${m.email ? `<span class="block text-[11px] font-normal text-[#1F6B7A]">${esc(m.email)}</span>` : ''}
+              </th>
               <td data-label="Sport & Liv."><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${C.sportBadgeClass(m.sport)} mr-1">${esc(m.sport)}</span>Liv. ${esc(m.level || '—')}</td>
               <td data-label="Certificato"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${cs.cls}">${esc(cs.label)}</span></td>
               <td data-label="Quota"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.feeStatus === 'Pagata' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${esc(m.feeStatus)}</span></td>
@@ -2116,6 +2122,9 @@
     if ($('mb-id')) $('mb-id').value = m?.id || '';
     if ($('mb-name')) $('mb-name').value = m?.name || '';
     if ($('mb-phone')) $('mb-phone').value = m?.phone || '';
+    if ($('mb-email')) $('mb-email').value = m?.email || '';
+    if ($('mb-age')) $('mb-age').value = m?.age || '';
+    if ($('mb-gender')) $('mb-gender').value = m?.gender || '';
     if ($('mb-sport')) $('mb-sport').value = m?.sport || 'Padel';
     if ($('mb-level')) $('mb-level').value = m?.level || '3.0';
     if ($('mb-cert')) $('mb-cert').value = m?.certExpiry || C.offsetDate(180);
@@ -2131,6 +2140,9 @@
       club_id: getActiveClubId(),
       name: $('mb-name')?.value.trim() || '',
       phone: $('mb-phone')?.value.trim() || '',
+      email: $('mb-email')?.value.trim() || '',
+      age: $('mb-age')?.value.trim() || '',
+      gender: $('mb-gender')?.value.trim() || '',
       sport: $('mb-sport')?.value || 'Padel',
       level: $('mb-level')?.value.trim() || '',
       certExpiry: $('mb-cert')?.value || '',
@@ -2254,7 +2266,10 @@
           continue;
         }
 
-        const rawPhone = String(pickImportedField(row, [/whatsapp/, /cell/, /^tel/, /phone/, /numero/, /mobile/, /contatto/]) || '').trim();
+        const rawPhone = String(pickImportedField(row, [/telefono\s*cellulare/, /whatsapp/, /cell/, /^tel/, /phone/, /numero/, /mobile/, /contatto/]) || '').trim();
+        const email = String(pickImportedField(row, [/^e-?mail$/, /mail/, /posta/]) || '').trim();
+        const age = String(pickImportedField(row, [/^et[àa]$/, /^age$/, /anni/]) || '').trim();
+        const gender = String(pickImportedField(row, [/^sesso$/, /^genere$/, /^gender$/, /^sex$/]) || '').trim();
         const digits = rawPhone.replace(/\D/g, '');
         const lowerName = name.toLowerCase();
 
@@ -2263,7 +2278,7 @@
           continue;
         }
 
-        const rawSport = String(pickImportedField(row, [/sport/, /disciplina/]) || '').toLowerCase();
+        const rawSport = String(pickImportedField(row, [/disciplina\s*sportiva/, /disciplina/, /sport/]) || '').toLowerCase();
         const sport = rawSport.includes('tennis')
           ? 'Tennis'
           : rawSport.includes('pickle')
@@ -2281,6 +2296,9 @@
           club_id: clubId,
           name,
           phone: rawPhone,
+          email,
+          age,
+          gender,
           sport,
           level,
           certExpiry,
