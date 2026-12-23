@@ -259,9 +259,6 @@
         <button type="button" id="nav-websocial" data-nav="websocial" class="nav-btn nav-idle">
           <i data-lucide="megaphone" class="w-4 h-4"></i><span>Web & Social</span>
         </button>
-        <button type="button" id="nav-system" data-nav="system" class="nav-btn nav-idle">
-          <i data-lucide="cloud-cog" class="w-4 h-4"></i><span>Sistema & Cloud</span>
-        </button>
       </nav>
     </header>
 
@@ -967,24 +964,21 @@
     </main>
 
     <!-- Mobile Bottom Tab Bar (iOS/Android >= 44px touch targets) -->
-    <nav aria-label="Navigazione mobile" class="md:hidden mobile-tabbar grid grid-cols-6 gap-0.5">
+    <nav aria-label="Navigazione mobile" class="md:hidden mobile-tabbar grid grid-cols-5 gap-0.5">
       <button type="button" id="mnav-dashboard" data-nav="dashboard" class="mobile-tab-btn is-active">
-        <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Home</span>
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>Home</span>
       </button>
       <button type="button" id="mnav-giornaliera" data-nav="giornaliera" class="mobile-tab-btn">
-        <i data-lucide="notebook-pen" class="w-4 h-4"></i><span>Giorn.</span>
+        <i data-lucide="notebook-pen" class="w-5 h-5"></i><span>Giorn.</span>
       </button>
       <button type="button" id="mnav-matchmaking" data-nav="matchmaking" class="mobile-tab-btn">
-        <i data-lucide="calendar-check-2" class="w-4 h-4"></i><span>Partite</span>
+        <i data-lucide="calendar-check-2" class="w-5 h-5"></i><span>Partite</span>
       </button>
       <button type="button" id="mnav-schools" data-nav="schools" class="mobile-tab-btn">
-        <i data-lucide="graduation-cap" class="w-4 h-4"></i><span>Scuole</span>
+        <i data-lucide="graduation-cap" class="w-5 h-5"></i><span>Scuole</span>
       </button>
       <button type="button" id="mnav-secretary" data-nav="secretary" class="mobile-tab-btn">
-        <i data-lucide="wallet" class="w-4 h-4"></i><span>Cassa</span>
-      </button>
-      <button type="button" id="mnav-system" data-nav="system" class="mobile-tab-btn">
-        <i data-lucide="cloud-cog" class="w-4 h-4"></i><span>Cloud</span>
+        <i data-lucide="wallet" class="w-5 h-5"></i><span>Cassa</span>
       </button>
     </nav>
   </div>
@@ -1006,6 +1000,10 @@
         <p><span class="text-slate-500">Ruolo:</span> <strong id="acc-role" class="text-[#1F6B7A]">—</strong></p>
         <p><span class="text-slate-500">Club:</span> <strong id="acc-club" class="font-mono-code">—</strong></p>
       </div>
+      <button type="button" id="btn-open-system" data-role-action="system_admin" class="btn-ghost w-full justify-between !px-4">
+        <span class="inline-flex items-center gap-2"><i data-lucide="settings" class="w-4 h-4 text-[#1F6B7A]"></i><span>Impostazioni · Sistema & Cloud</span></span>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+      </button>
       <div class="flex flex-wrap gap-2 justify-end">
         <button type="button" data-pwa-install="1" class="hidden btn-teal !min-h-9 !text-xs mr-auto">
           <i data-lucide="download" class="w-4 h-4"></i>

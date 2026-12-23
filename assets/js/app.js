@@ -2727,6 +2727,10 @@
       setText('acc-club', getActiveClubId());
       openModal('modal-account');
     });
+    $('btn-open-system')?.addEventListener('click', () => {
+      closeModal('modal-account');
+      switchSection('system');
+    });
     $('btn-logout')?.addEventListener('click', handleSignOut);
     $('btn-logout-system')?.addEventListener('click', handleSignOut);
     $('btn-header-new-match')?.addEventListener('click', openCreateMatchModal);
