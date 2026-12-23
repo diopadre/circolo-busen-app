@@ -583,12 +583,13 @@
         <!-- Sub-tab: Rules -->
         <div id="msec-rules" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div class="club-card p-5 space-y-3">
-            <h3 class="text-sm font-extrabold text-[#0F2540]">Rating Interno Circolo (1.0 – 5.0)</h3>
+            <h3 class="text-sm font-extrabold text-[#0F2540]">Scala Livelli Padel (2.5 – 7.0)</h3>
             <div class="space-y-2 text-xs">
-              <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>1.0 – 2.0 (Base):</strong> Primo approccio, controllo palla base e regole.</div>
-              <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>2.5 – 3.0 (Bronzo):</strong> Scambi costanti, prime bandeja/volée.</div>
-              <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>3.5 – 4.0 (Argento):</strong> Ritmo, difesa sui vetri, tattica di coppia.</div>
-              <div class="p-3.5 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>4.5 – 5.0 (Oro):</strong> Livello agonistico/avanzato, intensità elevata.</div>
+              <div class="p-3 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>2.5 – 3.0 (Principiante):</strong> Primi scambi, controllo base e prime palle a vetro.</div>
+              <div class="p-3 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>3.5 – 4.0 (Intermedio):</strong> Scambi regolari, volée e prime bandeja / lob tattici.</div>
+              <div class="p-3 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>4.5 – 5.0 (Intermedio Avanzato):</strong> Difesa sui doppi vetri, ritmo costante e gioco di coppia.</div>
+              <div class="p-3 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>5.5 – 6.0 (Avanzato):</strong> Bandeja/vibora efficaci, smash e lettura tattica rapida.</div>
+              <div class="p-3 rounded-xl bg-[#F6F3EC]/80 border border-slate-200/60"><strong>6.5 – 7.0 (Agonista / Pro):</strong> Livello massimo, intensità e precisione da torneo.</div>
             </div>
           </div>
           <div class="club-card p-5 space-y-3">
@@ -1046,11 +1047,18 @@
           <input type="time" id="cm-time" required value="19:30" class="club-input">
         </div>
         <div>
-          <label for="cm-level" class="block font-bold text-slate-600 mb-1">Livello</label>
+          <label for="cm-level" class="block font-bold text-slate-600 mb-1">Livello (2.5 – 7.0)</label>
           <select id="cm-level" class="club-input">
-            <option value="1.5-2.5">1.5–2.5 (Base)</option>
-            <option value="2.5-3.5" selected>2.5–3.5 (Bronzo/Arg.)</option>
-            <option value="3.5-4.5">3.5–4.5 (Avanzato)</option>
+            <option value="2.5">2.5 (Principiante)</option>
+            <option value="2.5-3.0">2.5–3.0 (Principiante)</option>
+            <option value="3.0-3.5">3.0–3.5</option>
+            <option value="3.5-4.0" selected>3.5–4.0 (Intermedio)</option>
+            <option value="4.0-4.5">4.0–4.5</option>
+            <option value="4.5-5.0">4.5–5.0 (Int. Avanzato)</option>
+            <option value="5.0-5.5">5.0–5.5</option>
+            <option value="5.5-6.0">5.5–6.0 (Avanzato)</option>
+            <option value="6.0-6.5">6.0–6.5</option>
+            <option value="6.5-7.0">6.5–7.0 (Agonista / Pro)</option>
             <option value="Open">Open</option>
           </select>
         </div>
@@ -1163,7 +1171,7 @@
           <option value="Pickleball">Pickleball</option>
           <option value="Multi-sport">Multi-sport</option>
         </select>
-        <input type="text" id="mb-level" placeholder="Livello (es. 3.0)" class="club-input">
+        <input type="text" id="mb-level" placeholder="Livello (2.5 – 7.0)" class="club-input">
         <div>
           <label for="mb-cert" class="block font-bold text-slate-500 mb-1">Scadenza certificato</label>
           <input type="date" id="mb-cert" class="club-input">
