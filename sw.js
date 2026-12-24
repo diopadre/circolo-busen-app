@@ -1,5 +1,5 @@
 /* Service Worker — Circolo Busen PWA (Network-first for app shell, never caches Supabase API) */
-const CACHE_NAME = 'circolo-busen-pwa-v13';
+const CACHE_NAME = 'circolo-busen-pwa-v14';
 const APP_SHELL = [
   './',
   './index.html',
@@ -40,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-store' })
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();

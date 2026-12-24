@@ -1143,6 +1143,10 @@
     }
 
     // Default compact launcher (no endless scroll!)
+    const smartVisBtn = $('btn-toggle-smart-vis');
+    if (smartVisBtn) {
+      smartVisBtn.textContent = (!hasActiveFilter && smartMode === 'idle') ? 'Mostra giocatori' : 'Nascondi giocatori';
+    }
     if (!hasActiveFilter && smartMode === 'idle') {
       const activeTotal = state.members.filter((m) => m.active !== false).length;
       setText('smart-count-badge', `${activeTotal} in archivio`);
@@ -2061,7 +2065,10 @@
     if (!tb) return;
     const q = ($('student-search')?.value || '').trim().toLowerCase();
     const sf = $('student-sport-filter')?.value || '';
-    if (!q && !sf && !showAllStudents) {
+    const isStOpen = Boolean(q || sf || showAllStudents);
+    const stVisBtn = $('btn-toggle-students-vis');
+    if (stVisBtn) stVisBtn.textContent = isStOpen ? 'Nascondi allievi' : 'Mostra allievi';
+    if (!isStOpen) {
       tb.innerHTML = `
         <tr>
           <td colspan="7" class="text-center py-6 px-4 text-xs text-slate-500">
@@ -2330,7 +2337,10 @@
     const q = ($('member-search')?.value || '').trim().toLowerCase();
     const sf = $('member-sport-filter')?.value || '';
     const cf = $('member-cert-filter')?.value || '';
-    if (!q && !sf && !cf && !showAllMembers) {
+    const isMbOpen = Boolean(q || sf || cf || showAllMembers);
+    const mbVisBtn = $('btn-toggle-members-vis');
+    if (mbVisBtn) mbVisBtn.textContent = isMbOpen ? 'Nascondi soci' : 'Mostra soci';
+    if (!isMbOpen) {
       tb.innerHTML = `
         <tr>
           <td colspan="5" class="text-center py-6 px-4 text-xs text-slate-500">
@@ -3035,6 +3045,46 @@
       renderSmartMatchmaking();
     });
     $('smart-create-match')?.addEventListener('click', openCreateMatchFromSmart);
+    $('btn-toggle-smart-vis')?.addEventListener('click', () => {
+      const hasF = Boolean(
+        ($('smart-search')?.value || '').trim() ||
+        $('smart-sport')?.value ||
+        $('smart-side')?.value ||
+        $('smart-slot')?.value ||
+        $('smart-partner-of')?.value
+      );
+      if (hasF || smartMode !== 'idle') {
+        smartMode = 'idle';
+        ['smart-search', 'smart-sport', 'smart-side', 'smart-slot', 'smart-partner-of'].forEach((fid) => {
+          const el = $(fid);
+          if (el) el.value = '';
+        });
+      } else {
+        smartMode = 'all';
+      }
+      renderSmartMatchmaking();
+    });
+    $('btn-toggle-students-vis')?.addEventListener('click', () => {
+      if (showAllStudents || ($('student-search')?.value || '').trim() || $('student-sport-filter')?.value) {
+        showAllStudents = false;
+        if ($('student-search')) $('student-search').value = '';
+        if ($('student-sport-filter')) $('student-sport-filter').value = '';
+      } else {
+        showAllStudents = true;
+      }
+      renderStudents();
+    });
+    $('btn-toggle-members-vis')?.addEventListener('click', () => {
+      if (showAllMembers || ($('member-search')?.value || '').trim() || $('member-sport-filter')?.value || $('member-cert-filter')?.value) {
+        showAllMembers = false;
+        if ($('member-search')) $('member-search').value = '';
+        if ($('member-sport-filter')) $('member-sport-filter').value = '';
+        if ($('member-cert-filter')) $('member-cert-filter').value = '';
+      } else {
+        showAllMembers = true;
+      }
+      renderMembers();
+    });
     // Auth forms & tabs
     $('auth-tab-login')?.addEventListener('click', () => switchAuthTab('login'));
     $('auth-tab-signup')?.addEventListener('click', () => switchAuthTab('signup'));
