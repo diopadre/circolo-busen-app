@@ -1,5 +1,5 @@
 /* Service Worker — Circolo Busen PWA (Network-first for app shell, never caches Supabase API) */
-const CACHE_NAME = 'circolo-busen-pwa-v12';
+const CACHE_NAME = 'circolo-busen-pwa-v13';
 const APP_SHELL = [
   './',
   './index.html',

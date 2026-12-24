@@ -1069,6 +1069,33 @@
   // ==================== SMART MATCHMAKING (TROVA COPPIE) ====================
   let selectedSmartIds = [];
   let pendingMatchSlots = null;
+  let showAllMembers = false;
+  let showAllStudents = false;
+  let smartMode = 'idle'; // 'idle' | 'all' | 'pairs'
+
+  function getTopPairs(sportFilter, limit = 24) {
+    const memberMap = new Map(state.members.map((m) => [m.id, m]));
+    const pairMap = new Map();
+    state.members.forEach((m) => {
+      if (m.active === false) return;
+      if (sportFilter && m.sport !== sportFilter) return;
+      (Array.isArray(m.topPartners) ? m.topPartners : []).forEach((p) => {
+        const other = memberMap.get(p.id);
+        if (!other || other.active === false) return;
+        const key = m.id < other.id ? `${m.id}::${other.id}` : `${other.id}::${m.id}`;
+        const existing = pairMap.get(key);
+        const cnt = Number(p.count) || 0;
+        if (!existing || cnt > existing.count) {
+          pairMap.set(key, {
+            a: m.id < other.id ? m : other,
+            b: m.id < other.id ? other : m,
+            count: cnt
+          });
+        }
+      });
+    });
+    return [...pairMap.values()].sort((x, y) => y.count - x.count).slice(0, limit);
+  }
 
   function populateSmartPartnerSelect() {
     const sel = $('smart-partner-of');
@@ -1108,10 +1135,61 @@
     const sd = $('smart-side')?.value || '';
     const sl = $('smart-slot')?.value || '';
     const partnerOfId = $('smart-partner-of')?.value || '';
+    const hasActiveFilter = Boolean(q || sp || sd || sl || partnerOfId);
     const targetMember = partnerOfId ? state.members.find((m) => m.id === partnerOfId) : null;
     const partnerMap = new Map();
     if (targetMember && Array.isArray(targetMember.topPartners)) {
       targetMember.topPartners.forEach((p) => partnerMap.set(p.id, Number(p.count) || 0));
+    }
+
+    // Default compact launcher (no endless scroll!)
+    if (!hasActiveFilter && smartMode === 'idle') {
+      const activeTotal = state.members.filter((m) => m.active !== false).length;
+      setText('smart-count-badge', `${activeTotal} in archivio`);
+      grid.innerHTML = `
+        <div class="col-span-full club-card p-6 text-center space-y-4">
+          <div class="space-y-1">
+            <p class="text-sm font-extrabold text-[#0F2540]">Ricerca rapida giocatori e coppie</p>
+            <p class="text-xs text-slate-500">Scrivi un nome, scegli un filtro qui sopra oppure apri una ricerca veloce:</p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" data-action="smart-mode-pairs" class="btn-emerald !min-h-9 !text-xs">Top Coppie Abituali</button>
+            <button type="button" data-action="smart-quick" data-filter-side="Destra" class="btn-ghost !min-h-9 !text-xs">Solo Destra (Dx)</button>
+            <button type="button" data-action="smart-quick" data-filter-side="Sinistra" class="btn-ghost !min-h-9 !text-xs">Solo Sinistra (Sx)</button>
+            <button type="button" data-action="smart-quick" data-filter-sport="Padel" data-filter-slot="Sera" class="btn-ghost !min-h-9 !text-xs">Padel Sera</button>
+            <button type="button" data-action="smart-mode-all" class="btn-primary !min-h-9 !text-xs">Mostra Top 20 giocatori</button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    // Top Coppie Abituali mode (real co-player pairs from MatchPoint history)
+    if (!hasActiveFilter && smartMode === 'pairs') {
+      const pairs = getTopPairs('', 24);
+      setText('smart-count-badge', `${pairs.length} coppie top`);
+      grid.innerHTML = `
+        <div class="col-span-full flex items-center justify-between gap-2 px-1">
+          <p class="text-xs font-extrabold text-[#0F2540]">Coppie più frequenti dallo storico MatchPoint</p>
+          <button type="button" data-action="smart-mode-idle" class="text-xs font-bold text-[#1F6B7A] hover:underline cursor-pointer">Chiudi elenco</button>
+        </div>` +
+        pairs.map((pair) => {
+          const bothSelected = selectedSmartIds.includes(pair.a.id) && selectedSmartIds.includes(pair.b.id);
+          return `
+            <div class="club-card p-4 space-y-2.5 ${bothSelected ? 'ring-2 ring-emerald-500 border-emerald-300' : ''}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${C.sportBadgeClass(pair.a.sport)}">${esc(pair.a.sport)}</span>
+                <span class="font-mono-code text-xs font-extrabold text-emerald-700">${pair.count} partite insieme</span>
+              </div>
+              <div class="text-sm font-extrabold text-[#0F2540] space-y-0.5">
+                <p class="truncate">1. ${esc(pair.a.name)} ${pair.a.preferredSide ? `<span class="text-[10px] font-bold text-[#1F6B7A]">(${esc(pair.a.preferredSide.slice(0, 2))})</span>` : ''}</p>
+                <p class="truncate">2. ${esc(pair.b.name)} ${pair.b.preferredSide ? `<span class="text-[10px] font-bold text-[#1F6B7A]">(${esc(pair.b.preferredSide.slice(0, 2))})</span>` : ''}</p>
+              </div>
+              <button type="button" data-action="smart-pick-pair" data-a="${esc(pair.a.id)}" data-b="${esc(pair.b.id)}" class="${bothSelected ? 'btn-emerald' : 'btn-primary'} !min-h-8 !py-1 !text-[11px] w-full">
+                ${bothSelected ? '✓ Coppia selezionata' : '+ Scegli Coppia'}
+              </button>
+            </div>`;
+        }).join('');
+      return;
     }
 
     let list = state.members.filter((m) => {
@@ -1132,10 +1210,17 @@
     }
 
     setText('smart-count-badge', `${list.length} giocatori`);
-    const shown = list.slice(0, 60);
+    const maxShown = hasActiveFilter ? 60 : 20;
+    const shown = list.slice(0, maxShown);
+    const collapseHeader = !hasActiveFilter
+      ? `<div class="col-span-full flex items-center justify-between gap-2 px-1">
+           <p class="text-xs font-semibold text-slate-500">Top ${shown.length} giocatori più attivi</p>
+           <button type="button" data-action="smart-mode-idle" class="text-xs font-bold text-[#1F6B7A] hover:underline cursor-pointer">Comprimi</button>
+         </div>`
+      : '';
 
     grid.innerHTML = shown.length
-      ? shown.map((m) => {
+      ? collapseHeader + shown.map((m) => {
           const isSel = selectedSmartIds.includes(m.id);
           const sharedCount = partnerMap.get(m.id) || 0;
           const topP = (Array.isArray(m.topPartners) ? m.topPartners : []).slice(0, 3);
@@ -1175,7 +1260,7 @@
                 </div>
               </div>
             </div>`;
-        }).join('') + (list.length > 60 ? `<p class="col-span-full text-center text-xs text-slate-500 py-2">Mostrati i primi 60 di ${list.length} giocatori. Usa la ricerca o i filtri per restringere.</p>` : '')
+        }).join('') + (list.length > maxShown ? `<p class="col-span-full text-center text-xs text-slate-500 py-2">Mostrati i primi ${maxShown} di ${list.length} giocatori. Usa la ricerca o i filtri per restringere.</p>` : '')
       : `<div class="col-span-full club-card p-8 text-center text-xs text-slate-400">Nessun giocatore trovato con questi filtri.</div>`;
   }
 
@@ -1974,14 +2059,28 @@
   function renderStudents() {
     const tb = $('students-tbody');
     if (!tb) return;
-    const q = ($('student-search')?.value || '').toLowerCase();
+    const q = ($('student-search')?.value || '').trim().toLowerCase();
     const sf = $('student-sport-filter')?.value || '';
+    if (!q && !sf && !showAllStudents) {
+      tb.innerHTML = `
+        <tr>
+          <td colspan="7" class="text-center py-6 px-4 text-xs text-slate-500">
+            <span class="font-bold text-[#0F2540]">${state.students.length} allievi</span> in archivio — scrivi nella ricerca o scegli uno sport per aprire l'elenco.
+            <button type="button" data-action="toggle-all-students" class="ml-2 btn-ghost !min-h-8 !px-3 !py-1 !text-[11px]">Mostra tutti (${state.students.length})</button>
+          </td>
+        </tr>`;
+      return;
+    }
     const rows = state.students.filter(
       (s) => (!sf || s.sport === sf) && (!q || `${s.name} ${s.parent}`.toLowerCase().includes(q))
     );
 
+    const collapseRow = showAllStudents && !q && !sf
+      ? `<tr><td colspan="7" class="text-center py-2.5 bg-[#F6F3EC]/60"><button type="button" data-action="toggle-all-students" class="text-xs font-bold text-[#1F6B7A] hover:underline cursor-pointer">Comprimi elenco allievi</button></td></tr>`
+      : '';
+
     tb.innerHTML = rows.length
-      ? rows.map((s) => {
+      ? collapseRow + rows.map((s) => {
           const course = state.courses.find((c) => c.id === s.courseId);
           const cs = C.certStatus(s.certExpiry);
           return `
@@ -2228,15 +2327,33 @@
   function renderMembers() {
     const tb = $('members-tbody');
     if (!tb) return;
-    const q = ($('member-search')?.value || '').toLowerCase();
+    const q = ($('member-search')?.value || '').trim().toLowerCase();
     const sf = $('member-sport-filter')?.value || '';
     const cf = $('member-cert-filter')?.value || '';
+    if (!q && !sf && !cf && !showAllMembers) {
+      tb.innerHTML = `
+        <tr>
+          <td colspan="5" class="text-center py-6 px-4 text-xs text-slate-500">
+            <span class="font-bold text-[#0F2540]">${state.members.length} soci</span> in archivio — scrivi un nome/telefono o scegli un filtro per visualizzare.
+            <button type="button" data-action="toggle-all-members" class="ml-2 btn-ghost !min-h-8 !px-3 !py-1 !text-[11px]">Mostra primi 50</button>
+          </td>
+        </tr>`;
+      return;
+    }
     const rows = state.members.filter(
       (m) => (!sf || m.sport === sf) && (!cf || C.certStatus(m.certExpiry).code === cf) && (!q || `${m.name} ${m.phone} ${m.email || ''}`.toLowerCase().includes(q))
     );
+    const maxMembers = q || sf || cf ? 80 : 50;
+    const shownMembers = rows.slice(0, maxMembers);
+    const collapseMemberRow = showAllMembers && !q && !sf && !cf
+      ? `<tr><td colspan="5" class="text-center py-2.5 bg-[#F6F3EC]/60"><button type="button" data-action="toggle-all-members" class="text-xs font-bold text-[#1F6B7A] hover:underline cursor-pointer">Comprimi elenco soci</button></td></tr>`
+      : '';
+    const moreMemberRow = rows.length > maxMembers
+      ? `<tr><td colspan="5" class="text-center py-3 text-[11px] text-slate-500">Mostrati i primi ${maxMembers} di ${rows.length} soci. Affina la ricerca per trovare altri contatti.</td></tr>`
+      : '';
 
-    tb.innerHTML = rows.length
-      ? rows.map((m) => {
+    tb.innerHTML = shownMembers.length
+      ? collapseMemberRow + shownMembers.map((m) => {
           const cs = C.certStatus(m.certExpiry);
           const meta = [m.age ? `${m.age} anni` : '', m.gender || ''].filter(Boolean).join(' · ');
           return `
@@ -2258,7 +2375,7 @@
                 </div>
               </td>
             </tr>`;
-        }).join('')
+        }).join('') + moreMemberRow
       : `<tr><td colspan="5" class="text-center py-8 text-xs text-slate-400">Nessun socio presente.</td></tr>`;
   }
 
@@ -2835,6 +2952,36 @@
           break;
         }
         case 'smart-set-side': setSmartPlayerSide(id, btn.dataset.side || ''); break;
+        case 'smart-mode-pairs': smartMode = 'pairs'; renderSmartMatchmaking(); break;
+        case 'smart-mode-all': smartMode = 'all'; renderSmartMatchmaking(); break;
+        case 'smart-mode-idle':
+          smartMode = 'idle';
+          ['smart-search', 'smart-sport', 'smart-side', 'smart-slot', 'smart-partner-of'].forEach((fid) => {
+            const el = $(fid);
+            if (el) el.value = '';
+          });
+          renderSmartMatchmaking();
+          break;
+        case 'smart-quick':
+          if (btn.dataset.filterSide && $('smart-side')) $('smart-side').value = btn.dataset.filterSide;
+          if (btn.dataset.filterSport && $('smart-sport')) $('smart-sport').value = btn.dataset.filterSport;
+          if (btn.dataset.filterSlot && $('smart-slot')) $('smart-slot').value = btn.dataset.filterSlot;
+          renderSmartMatchmaking();
+          break;
+        case 'smart-pick-pair': {
+          const idA = btn.dataset.a;
+          const idB = btn.dataset.b;
+          [idA, idB].forEach((pid) => {
+            if (pid && !selectedSmartIds.includes(pid) && selectedSmartIds.length < 4) {
+              selectedSmartIds.push(pid);
+            }
+          });
+          renderSmartMatchmaking();
+          showToast('Coppia aggiunta alla partita!', 'success');
+          break;
+        }
+        case 'toggle-all-members': showAllMembers = !showAllMembers; renderMembers(); break;
+        case 'toggle-all-students': showAllStudents = !showAllStudents; renderStudents(); break;
         case 'delete-match': handleDeleteMatch(id); break;
         case 'remove-slot': removeMatchSlot(id, idx); break;
         case 'remove-wait': removeWaitlistEntry(id, idx); break;
