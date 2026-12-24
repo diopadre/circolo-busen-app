@@ -510,6 +510,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
             <button type="button" id="mtab-matches" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0F2540] text-white cursor-pointer whitespace-nowrap shadow-sm">Partite & Link WA</button>
+            <button type="button" id="mtab-smart" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-600 cursor-pointer whitespace-nowrap">Trova Coppie</button>
             <button type="button" id="mtab-courts" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-600 cursor-pointer whitespace-nowrap">Planning 7 Campi</button>
             <button type="button" id="mtab-americano" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-600 cursor-pointer whitespace-nowrap">Torneo Americano</button>
             <button type="button" id="mtab-rules" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white border border-slate-200/90 text-slate-600 cursor-pointer whitespace-nowrap">Livelli & Regole</button>
@@ -541,6 +542,54 @@
             </select>
           </div>
           <div id="matches-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- Sub-tab: Smart Matchmaking (Trova Coppie & Giocatori) -->
+        <div id="msec-smart" class="hidden space-y-4">
+          <div class="club-card p-4 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-[#0F2540]">Trova Coppie & Giocatori (Storico MatchPoint)</h3>
+                <p class="text-xs text-slate-500">Filtra per sport, lato preferito, fascia oraria e compagni abituali per creare la partita perfetta in 1 clic.</p>
+              </div>
+              <span id="smart-count-badge" class="px-3 py-1 rounded-full text-[11px] font-mono-code font-bold bg-[#E2F1F4] text-[#155360] shrink-0">0 giocatori</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <input type="text" id="smart-search" placeholder="Cerca giocatore..." class="club-input !min-h-10 !text-xs">
+              <select id="smart-sport" class="club-input !min-h-10 !text-xs font-semibold">
+                <option value="">Tutti gli sport</option>
+                <option value="Padel">Padel</option>
+                <option value="Tennis">Tennis</option>
+                <option value="Pickleball">Pickleball</option>
+              </select>
+              <select id="smart-side" class="club-input !min-h-10 !text-xs font-semibold">
+                <option value="">Tutti i lati</option>
+                <option value="Destra">Destra (Dx)</option>
+                <option value="Sinistra">Sinistra (Sx)</option>
+                <option value="Indifferente">Indifferente</option>
+                <option value="UNSET">Da assegnare</option>
+              </select>
+              <select id="smart-slot" class="club-input !min-h-10 !text-xs font-semibold">
+                <option value="">Tutte le fasce</option>
+                <option value="Mattina">Mattina (&lt;13)</option>
+                <option value="Pomeriggio">Pomeriggio (13–18)</option>
+                <option value="Sera">Sera (&ge;18)</option>
+              </select>
+              <select id="smart-partner-of" class="club-input !min-h-10 !text-xs font-semibold">
+                <option value="">Compagni abituali di...</option>
+              </select>
+            </div>
+            <div id="smart-selected-bar" class="hidden rounded-xl p-3 bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs text-emerald-900">
+                <strong id="smart-selected-label">0/4 selezionati</strong>: <span id="smart-selected-names"></span>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" id="smart-clear-sel" class="btn-ghost !min-h-8 !px-3 !py-1 !text-[11px]">Svuota</button>
+                <button type="button" id="smart-create-match" class="btn-emerald !min-h-8 !px-3 !py-1 !text-[11px]">Crea Partita con questi</button>
+              </div>
+            </div>
+          </div>
+          <div id="smart-players-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
         </div>
 
         <!-- Sub-tab: 7 Courts Schedule -->
@@ -1172,6 +1221,12 @@
           <option value="Multi-sport">Multi-sport</option>
         </select>
         <input type="text" id="mb-level" placeholder="Livello (2.5 – 7.0)" class="club-input">
+        <select id="mb-side" class="club-input sm:col-span-2">
+          <option value="">Lato preferito (non impostato)</option>
+          <option value="Destra">Destra (Drive / Dx)</option>
+          <option value="Sinistra">Sinistra (Rovescio / Sx)</option>
+          <option value="Indifferente">Indifferente (entrambi)</option>
+        </select>
         <div>
           <label for="mb-cert" class="block font-bold text-slate-500 mb-1">Scadenza certificato</label>
           <input type="date" id="mb-cert" class="club-input">

@@ -151,6 +151,10 @@
       gender: row.gender || '',
       sport: row.sport || 'Padel',
       level: row.level || '',
+      preferredSide: row.preferred_side || '',
+      preferredSlot: row.preferred_slot || '',
+      matchesPlayed: Number(row.matches_played) || 0,
+      topPartners: Array.isArray(row.top_partners) ? row.top_partners : [],
       certExpiry: row.cert_expiry || '',
       feeStatus: row.fee_status || 'Da Pagare',
       active: row.active !== false
@@ -168,6 +172,10 @@
       gender: String(m.gender ?? '').trim(),
       sport: m.sport || 'Padel',
       level: m.level || '',
+      preferred_side: String(m.preferredSide ?? '').trim(),
+      preferred_slot: String(m.preferredSlot ?? '').trim(),
+      matches_played: Number(m.matchesPlayed) || 0,
+      top_partners: Array.isArray(m.topPartners) ? m.topPartners : [],
       cert_expiry: m.certExpiry || null,
       fee_status: m.feeStatus || 'Da Pagare',
       active: m.active !== false
@@ -638,7 +646,7 @@
     if (!client) return { ok: false, data: [] };
     const { data, error } = await client
       .from('members')
-      .select('id,club_id,name,phone,email,age,gender,sport,level,cert_expiry,fee_status,active,created_at')
+      .select('id,club_id,name,phone,email,age,gender,sport,level,preferred_side,preferred_slot,matches_played,top_partners,cert_expiry,fee_status,active,created_at')
       .eq('club_id', cfg.clubId)
       .order('name', { ascending: true });
     if (error) return { ok: false, error: error.message, data: [] };

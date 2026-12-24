@@ -272,11 +272,15 @@ CREATE POLICY "bookings_staff_update" ON public.court_bookings FOR UPDATE TO aut
 CREATE POLICY "bookings_staff_delete" ON public.court_bookings FOR DELETE TO authenticated
   USING (public.current_user_role(club_id) IN ('admin', 'staff'));
 
--- members: campi anagrafica estesi per import rubrica Excel/CSV
+-- members: campi anagrafica estesi per import rubrica Excel/CSV e affinità MatchPoint
 ALTER TABLE public.members
   ADD COLUMN IF NOT EXISTS email text DEFAULT '',
   ADD COLUMN IF NOT EXISTS age text DEFAULT '',
-  ADD COLUMN IF NOT EXISTS gender text DEFAULT '';
+  ADD COLUMN IF NOT EXISTS gender text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS preferred_side text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS preferred_slot text DEFAULT '',
+  ADD COLUMN IF NOT EXISTS matches_played integer DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS top_partners jsonb DEFAULT '[]'::jsonb;
 
 -- members: dati sensibili solo admin/staff autenticati (mai anon!)
 CREATE POLICY "members_staff_select" ON public.members FOR SELECT TO authenticated

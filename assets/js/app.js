@@ -840,7 +840,7 @@
   function switchMatchTab(tab) {
     state.activeMatchTab = tab;
     saveState();
-    ['matches', 'courts', 'americano', 'rules'].forEach((k) => {
+    ['matches', 'smart', 'courts', 'americano', 'rules'].forEach((k) => {
       $(`msec-${k}`)?.classList.toggle('hidden', k !== tab);
       const btn = $(`mtab-${k}`);
       if (btn) {
@@ -851,6 +851,7 @@
       }
     });
     renderMatches();
+    if (tab === 'smart') renderSmartMatchmaking();
     renderCourtsSchedule();
   }
 
@@ -1065,6 +1066,151 @@
          </div>`;
   }
 
+  // ==================== SMART MATCHMAKING (TROVA COPPIE) ====================
+  let selectedSmartIds = [];
+  let pendingMatchSlots = null;
+
+  function populateSmartPartnerSelect() {
+    const sel = $('smart-partner-of');
+    if (!sel) return;
+    const prev = sel.value;
+    const active = state.members
+      .filter((m) => Array.isArray(m.topPartners) && m.topPartners.length > 0)
+      .sort((a, b) => (b.matchesPlayed || 0) - (a.matchesPlayed || 0) || a.name.localeCompare(b.name));
+    sel.innerHTML =
+      `<option value="">Compagni abituali di...</option>` +
+      active.map((m) => `<option value="${esc(m.id)}" ${m.id === prev ? 'selected' : ''}>${esc(m.name)} (${m.matchesPlayed || 0})</option>`).join('');
+  }
+
+  function renderSmartSelectionBar() {
+    const bar = $('smart-selected-bar');
+    if (!bar) return;
+    if (!selectedSmartIds.length) {
+      bar.classList.add('hidden');
+      return;
+    }
+    const chosen = selectedSmartIds
+      .map((id) => state.members.find((m) => m.id === id))
+      .filter(Boolean);
+    bar.classList.remove('hidden');
+    setText('smart-selected-label', `${chosen.length}/4 selezionati`);
+    setText('smart-selected-names', chosen.map((m) => `${m.name}${m.preferredSide ? ` (${m.preferredSide.slice(0, 2)})` : ''}`).join(', '));
+  }
+
+  function renderSmartMatchmaking() {
+    const grid = $('smart-players-grid');
+    if (!grid) return;
+    populateSmartPartnerSelect();
+    renderSmartSelectionBar();
+
+    const q = ($('smart-search')?.value || '').trim().toLowerCase();
+    const sp = $('smart-sport')?.value || '';
+    const sd = $('smart-side')?.value || '';
+    const sl = $('smart-slot')?.value || '';
+    const partnerOfId = $('smart-partner-of')?.value || '';
+    const targetMember = partnerOfId ? state.members.find((m) => m.id === partnerOfId) : null;
+    const partnerMap = new Map();
+    if (targetMember && Array.isArray(targetMember.topPartners)) {
+      targetMember.topPartners.forEach((p) => partnerMap.set(p.id, Number(p.count) || 0));
+    }
+
+    let list = state.members.filter((m) => {
+      if (m.active === false) return false;
+      if (q && !`${m.name} ${m.phone || ''}`.toLowerCase().includes(q)) return false;
+      if (sp && m.sport !== sp) return false;
+      if (sd === 'UNSET' && m.preferredSide) return false;
+      if (sd && sd !== 'UNSET' && m.preferredSide !== sd) return false;
+      if (sl && m.preferredSlot !== sl) return false;
+      if (targetMember && m.id !== targetMember.id && !partnerMap.has(m.id)) return false;
+      return true;
+    });
+
+    if (targetMember) {
+      list.sort((a, b) => (partnerMap.get(b.id) || 0) - (partnerMap.get(a.id) || 0));
+    } else {
+      list.sort((a, b) => (b.matchesPlayed || 0) - (a.matchesPlayed || 0) || a.name.localeCompare(b.name));
+    }
+
+    setText('smart-count-badge', `${list.length} giocatori`);
+    const shown = list.slice(0, 60);
+
+    grid.innerHTML = shown.length
+      ? shown.map((m) => {
+          const isSel = selectedSmartIds.includes(m.id);
+          const sharedCount = partnerMap.get(m.id) || 0;
+          const topP = (Array.isArray(m.topPartners) ? m.topPartners : []).slice(0, 3);
+          const sideBtn = (val, label) => `
+            <button type="button" data-action="smart-set-side" data-id="${esc(m.id)}" data-side="${val}"
+              class="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer border ${m.preferredSide === val ? 'bg-[#0F2540] text-white border-[#0F2540]' : 'bg-white text-slate-600 border-slate-200 hover:border-[#0F2540]/40'}">
+              ${label}
+            </button>`;
+          return `
+            <div class="club-card p-3.5 space-y-2.5 ${isSel ? 'ring-2 ring-emerald-500 border-emerald-300' : ''}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <h4 class="text-sm font-extrabold text-[#0F2540] truncate">${esc(m.name)}</h4>
+                  <div class="flex flex-wrap items-center gap-1 mt-1 text-[10px]">
+                    <span class="px-2 py-0.5 rounded-full font-bold ${C.sportBadgeClass(m.sport)}">${esc(m.sport)}</span>
+                    ${m.level ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold">Liv. ${esc(m.level)}</span>` : ''}
+                    ${m.preferredSlot ? `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold">${esc(m.preferredSlot)}</span>` : ''}
+                    <span class="font-mono-code text-slate-500">${m.matchesPlayed || 0} part.</span>
+                  </div>
+                </div>
+                <button type="button" data-action="smart-toggle" data-id="${esc(m.id)}" class="${isSel ? 'btn-emerald' : 'btn-ghost'} !min-h-8 !px-2.5 !py-1 !text-[10px] shrink-0">
+                  ${isSel ? '✓ Scelto' : '+ Scegli'}
+                </button>
+              </div>
+              ${sharedCount ? `<p class="text-[11px] font-bold text-emerald-700">🤝 Ha giocato ${sharedCount} ${sharedCount === 1 ? 'volta' : 'volte'} con ${esc(targetMember?.name || '')}</p>` : ''}
+              ${topP.length ? `
+                <div class="flex flex-wrap items-center gap-1 text-[10px]">
+                  <span class="text-slate-400 font-semibold">Spesso con:</span>
+                  ${topP.map((p) => `<span class="px-2 py-0.5 rounded-full bg-[#F6F3EC] border border-slate-200/70 text-[#0F2540] font-semibold">${esc(p.name)} (${p.count})</span>`).join('')}
+                </div>` : ''}
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <span class="text-[10px] font-bold text-slate-500">Lato:</span>
+                <div class="flex gap-1">
+                  ${sideBtn('Destra', 'Dx')}
+                  ${sideBtn('Sinistra', 'Sx')}
+                  ${sideBtn('Indifferente', 'Indiff.')}
+                </div>
+              </div>
+            </div>`;
+        }).join('') + (list.length > 60 ? `<p class="col-span-full text-center text-xs text-slate-500 py-2">Mostrati i primi 60 di ${list.length} giocatori. Usa la ricerca o i filtri per restringere.</p>` : '')
+      : `<div class="col-span-full club-card p-8 text-center text-xs text-slate-400">Nessun giocatore trovato con questi filtri.</div>`;
+  }
+
+  async function setSmartPlayerSide(id, side) {
+    const m = state.members.find((x) => x.id === id);
+    if (!m) return;
+    m.preferredSide = m.preferredSide === side ? '' : side;
+    const res = await DA.upsertMember(state.cloudConfig, m);
+    if (!res.ok) {
+      showToast(`Errore salvataggio lato: ${res.error}`, 'error');
+      return;
+    }
+    saveState();
+    renderSmartMatchmaking();
+    showToast(`${m.name}: lato ${m.preferredSide || 'rimosso'}.`, 'success');
+  }
+
+  function openCreateMatchFromSmart() {
+    const chosen = selectedSmartIds
+      .map((id) => state.members.find((m) => m.id === id))
+      .filter(Boolean)
+      .slice(0, 4);
+    if (!chosen.length) return;
+    pendingMatchSlots = chosen.map((m) => ({ name: m.name, phone: m.phone || '' }));
+    while (pendingMatchSlots.length < 4) pendingMatchSlots.push(null);
+    openCreateMatchModal();
+    const spEl = $('cm-sport');
+    if (spEl && chosen[0].sport) {
+      spEl.value = ['Padel', 'Tennis', 'Pickleball'].includes(chosen[0].sport) ? chosen[0].sport : 'Padel';
+      populateMatchCourts();
+    }
+    const hostEl = $('cm-host');
+    if (hostEl) hostEl.value = chosen[0].name;
+  }
+
   function populateMatchCourts() {
     const sp = $('cm-sport')?.value || 'Padel';
     const sel = $('cm-court');
@@ -1090,6 +1236,11 @@
     const courtName = $('cm-court')?.value || 'Campo Padel 1';
     const meta = C.COURTS_CATALOG.find((c) => c.name === courtName) || { cover: 'Scoperto', surface: '' };
     const host = $('cm-host')?.value.trim() || '';
+    const initialSlots = pendingMatchSlots
+      ? pendingMatchSlots.slice(0, 4)
+      : [host ? { name: host, phone: '' } : null, null, null, null];
+    pendingMatchSlots = null;
+    selectedSmartIds = [];
     const match = {
       id: C.generateId('mt'),
       club_id: getActiveClubId(),
@@ -1100,10 +1251,10 @@
       surface: meta.surface,
       date: $('cm-date')?.value || C.offsetDate(0),
       time: $('cm-time')?.value || '19:30',
-      level: $('cm-level')?.value || '2.5-3.5',
+      level: $('cm-level')?.value || '3.5-4.0',
       fee: parseFloat($('cm-fee')?.value) || 0,
       paymentMethod: C.normalizePaymentMethod($('cm-payment')?.value),
-      slots: [host ? { name: host, phone: '' } : null, null, null, null],
+      slots: initialSlots,
       waitlist: [],
       status: 'OPEN',
       courtBooked: false,
@@ -2129,7 +2280,8 @@
     if ($('mb-age')) $('mb-age').value = m?.age || '';
     if ($('mb-gender')) $('mb-gender').value = m?.gender || '';
     if ($('mb-sport')) $('mb-sport').value = m?.sport || 'Padel';
-    if ($('mb-level')) $('mb-level').value = m?.level || '3.0';
+    if ($('mb-level')) $('mb-level').value = m?.level || '3.5';
+    if ($('mb-side')) $('mb-side').value = m?.preferredSide || '';
     if ($('mb-cert')) $('mb-cert').value = m?.certExpiry || C.offsetDate(180);
     if ($('mb-fee')) $('mb-fee').value = m?.feeStatus || 'Da Pagare';
     openModal('modal-member');
@@ -2138,6 +2290,7 @@
   async function saveMember(e) {
     e.preventDefault();
     const id = $('mb-id')?.value || '';
+    const prev = id ? state.members.find((x) => x.id === id) : null;
     const obj = {
       id: id || C.generateId('mb'),
       club_id: getActiveClubId(),
@@ -2148,6 +2301,10 @@
       gender: $('mb-gender')?.value.trim() || '',
       sport: $('mb-sport')?.value || 'Padel',
       level: $('mb-level')?.value.trim() || '',
+      preferredSide: $('mb-side')?.value || '',
+      preferredSlot: prev?.preferredSlot || '',
+      matchesPlayed: prev?.matchesPlayed || 0,
+      topPartners: Array.isArray(prev?.topPartners) ? prev.topPartners : [],
       certExpiry: $('mb-cert')?.value || '',
       feeStatus: $('mb-fee')?.value || 'Da Pagare',
       active: true
@@ -2666,6 +2823,18 @@
           if (m) copyText(buildWaConfirm4Message(m), 'Conferma 4/4 copiata per WhatsApp!');
           break;
         }
+        case 'smart-toggle': {
+          if (selectedSmartIds.includes(id)) {
+            selectedSmartIds = selectedSmartIds.filter((x) => x !== id);
+          } else if (selectedSmartIds.length < 4) {
+            selectedSmartIds.push(id);
+          } else {
+            showToast('Puoi selezionare al massimo 4 giocatori per partita.', 'warn');
+          }
+          renderSmartMatchmaking();
+          break;
+        }
+        case 'smart-set-side': setSmartPlayerSide(id, btn.dataset.side || ''); break;
         case 'delete-match': handleDeleteMatch(id); break;
         case 'remove-slot': removeMatchSlot(id, idx); break;
         case 'remove-wait': removeWaitlistEntry(id, idx); break;
@@ -2706,9 +2875,19 @@
       btn.addEventListener('click', () => switchSection(btn.getAttribute('data-nav')));
     });
     // Match sub-tabs
-    ['matches', 'courts', 'americano', 'rules'].forEach((t) => {
+    ['matches', 'smart', 'courts', 'americano', 'rules'].forEach((t) => {
       $(`mtab-${t}`)?.addEventListener('click', () => switchMatchTab(t));
     });
+    // Smart matchmaking filters
+    ['smart-search', 'smart-sport', 'smart-side', 'smart-slot', 'smart-partner-of'].forEach((id) => {
+      const el = $(id);
+      if (el) el.addEventListener(id === 'smart-search' ? 'input' : 'change', renderSmartMatchmaking);
+    });
+    $('smart-clear-sel')?.addEventListener('click', () => {
+      selectedSmartIds = [];
+      renderSmartMatchmaking();
+    });
+    $('smart-create-match')?.addEventListener('click', openCreateMatchFromSmart);
     // Auth forms & tabs
     $('auth-tab-login')?.addEventListener('click', () => switchAuthTab('login'));
     $('auth-tab-signup')?.addEventListener('click', () => switchAuthTab('signup'));
